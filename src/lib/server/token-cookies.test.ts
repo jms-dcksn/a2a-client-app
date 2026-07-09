@@ -27,6 +27,7 @@ vi.mock("./token-crypto", () => ({
 import {
   clearConnectionToken,
   getConnectionTokenCookieName,
+  readConnectionToken,
   saveConnectionToken,
 } from "./token-cookies";
 
@@ -80,6 +81,20 @@ describe("token-cookies", () => {
         maxAge: 0,
         secure: false,
       },
+    );
+  });
+
+  it("reads and unseals a saved token from the cookie store", async () => {
+    mocks.cookieStore.get.mockReturnValue({ value: "sealed-value" });
+    mocks.unsealToken.mockResolvedValue("plain-token");
+
+    await expect(readConnectionToken("connection-1")).resolves.toBe("plain-token");
+    expect(mocks.cookieStore.get).toHaveBeenCalledWith(
+      getConnectionTokenCookieName("connection-1"),
+    );
+    expect(mocks.unsealToken).toHaveBeenCalledWith(
+      "sealed-value",
+      "12345678901234567890123456789012",
     );
   });
 });

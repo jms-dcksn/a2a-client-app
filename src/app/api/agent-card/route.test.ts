@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+describe("POST /api/agent-card", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns a normalized agent card from discovery", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            name: "Weather Agent",
+            provider: { organization: "Acme" },
+            supportedInterfaces: [
+              {
+                protocolBinding: "JSONRPC",
+                url: "https://agent.example.com/rpc",
+              },
+            ],
+            skills: [{ id: "forecast", name: "Forecast" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/agent-card", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Weather",
+            baseUrl: "https://agent.example.com/",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      agentCard: {
+        name: "Weather Agent",
+        providerName: "Acme",
+        description: undefined,
+        version: undefined,
+        jsonRpcUrl: "https://agent.example.com/rpc",
+        httpJsonUrl: undefined,
+        skills: [{ id: "forecast", name: "Forecast", description: undefined }],
+      },
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+});
