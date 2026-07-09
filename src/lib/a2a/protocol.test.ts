@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import {
+  A2AClientError,
+  buildSendMessageRequest,
+  extractAssistantText,
+  normalizeAgentCard,
+  selectJsonRpcUrl,
+} from "./protocol";
+
+describe("A2A protocol helpers", () => {
+  it("normalizes snake_case supported interfaces from the local agent", () => {
+    const card = normalizeAgentCard(
+      {
+        name: "UiPath Web Search Agent",
+        description: "A2A agent backed by UiPath MCP",
+        provider: { organization: "UiPath Playground" },
+        version: "0.1.0",
+        skills: [{ id: "uipath_web_search", name: "UiPath MCP Web Search" }],
+        supported_interfaces: [
+          {
+            protocol_binding: "JSONRPC",
+            protocol_version: "1.0",
+            url: "https://tidy-log-6164.fly.dev/a2a/jsonrpc",
+          },
+        ],
+      },
+      "https://tidy-log-6164.fly.dev",
+    );
+
+    expect(card.name).toBe("UiPath Web Search Agent");
+    expect(card.providerName).toBe("UiPath Playground");
+    expect(card.jsonRpcUrl).toBe("https://tidy-log-6164.fly.dev/a2a/jsonrpc");
+    expect(card.skills[0].id).toBe("uipath_web_search");
+  });
+
+  it("selects the discovered JSON-RPC URL before fallback", () => {
+    const url = selectJsonRpcUrl(
+      {
+        name: "Agent",
+        skills: [],
+        jsonRpcUrl: "https://agent.example.com/custom/jsonrpc",
+      },
+      "https://agent.example.com",
+    );
+
+    expect(url).toBe("https://agent.example.com/custom/jsonrpc");
+  });
+
+  it("builds the local agent SendMessage request shape", () => {
+    expect(
+      buildSendMessageRequest({
+        text: "hi there",
+        requestId: "request-1",
+        messageId: "message-1",
+      }),
+    ).toEqual({
+      jsonrpc: "2.0",
+      id: "request-1",
+      method: "SendMessage",
+      params: {
+        message: {
+          messageId: "message-1",
+          role: "ROLE_USER",
+          parts: [{ text: "hi there" }],
+        },
+      },
+    });
+  });
+
+  it("extracts text and task IDs from an artifact response", () => {
+    const result = extractAssistantText({
+      jsonrpc: "2.0",
+      id: "request-1",
+      result: {
+        id: "task-1",
+        context_id: "context-1",
+        artifacts: [
+          {
+            name: "response",
+            parts: [{ text: "Found three relevant results." }],
+          },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Found three relevant results.",
+      taskId: "task-1",
+      contextId: "context-1",
+    });
+  });
+
+  it("throws a typed error when no assistant text is found", () => {
+    expect(() => extractAssistantText({ result: { id: "task-1" } })).toThrow(A2AClientError);
+  });
+});
