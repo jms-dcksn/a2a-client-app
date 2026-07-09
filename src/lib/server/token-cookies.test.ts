@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  cookieStore: {
+    get: vi.fn(),
+    set: vi.fn(),
+  },
+  cookies: vi.fn(),
+  requireCookieSecret: vi.fn(),
+  sealToken: vi.fn(),
+  unsealToken: vi.fn(),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: mocks.cookies,
+}));
+
+vi.mock("./env", () => ({
+  requireCookieSecret: mocks.requireCookieSecret,
+}));
+
+vi.mock("./token-crypto", () => ({
+  sealToken: mocks.sealToken,
+  unsealToken: mocks.unsealToken,
+}));
+
+import {
+  clearConnectionToken,
+  getConnectionTokenCookieName,
+  saveConnectionToken,
+} from "./token-cookies";
+
+describe("token-cookies", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.cookies.mockResolvedValue(mocks.cookieStore);
+    mocks.requireCookieSecret.mockReturnValue("12345678901234567890123456789012");
+    mocks.sealToken.mockResolvedValue("sealed-token");
+  });
+
+  it("creates distinct cookie names for arbitrary connection ids", () => {
+    const slashName = getConnectionTokenCookieName("a/b");
+    const underscoreName = getConnectionTokenCookieName("a_b");
+
+    expect(slashName).not.toBe(underscoreName);
+    expect(slashName).toMatch(/^a2a_token_[A-Za-z0-9_-]+$/);
+    expect(underscoreName).toMatch(/^a2a_token_[A-Za-z0-9_-]+$/);
+  });
+
+  it("saves cookies with the security attributes the browser expects", async () => {
+    await saveConnectionToken("connection-1", "token-value");
+
+    expect(mocks.sealToken).toHaveBeenCalledWith(
+      "token-value",
+      "12345678901234567890123456789012",
+    );
+    expect(mocks.cookieStore.set).toHaveBeenCalledWith(
+      getConnectionTokenCookieName("connection-1"),
+      "sealed-token",
+      {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+        secure: false,
+      },
+    );
+  });
+
+  it("clears cookies with maxAge zero", async () => {
+    await clearConnectionToken("connection-1");
+
+    expect(mocks.cookieStore.set).toHaveBeenCalledWith(
+      getConnectionTokenCookieName("connection-1"),
+      "",
+      {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+        secure: false,
+      },
+    );
+  });
+});

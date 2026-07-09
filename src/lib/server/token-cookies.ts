@@ -7,8 +7,8 @@ import { sealToken, unsealToken } from "./token-crypto";
 const ONE_WEEK_SECONDS = 60 * 60 * 24 * 7;
 
 export function getConnectionTokenCookieName(connectionId: string): string {
-  const safeId = connectionId.replace(/[^a-zA-Z0-9_-]/g, "_");
-  return `a2a_token_${safeId}`;
+  const encodedId = Buffer.from(connectionId, "utf8").toString("base64url");
+  return `a2a_token_${encodedId}`;
 }
 
 export async function saveConnectionToken(connectionId: string, token: string): Promise<void> {

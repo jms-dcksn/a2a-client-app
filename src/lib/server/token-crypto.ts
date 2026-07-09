@@ -24,10 +24,8 @@ async function getSubtleCrypto(): Promise<Crypto["subtle"]> {
 }
 
 async function importAesKey(secret: string): Promise<CryptoKey> {
-  const keyBytes = encoder.encode(secret);
-  if (keyBytes.byteLength < 32) {
-    throw new Error("A2A_COOKIE_SECRET must be at least 32 bytes");
-  }
+  const { validateCookieSecret } = await import("./env");
+  const keyBytes = encoder.encode(validateCookieSecret(secret) ?? "");
 
   const subtle = await getSubtleCrypto();
   const digest = await subtle.digest("SHA-256", keyBytes);
