@@ -21,15 +21,12 @@ const INITIAL_STATE: ClientState = {
 export function useA2AClient() {
   const [state, dispatch] = useReducer(clientReducer, INITIAL_STATE);
   const [error, setError] = useState<string | undefined>();
+  const [isReady, markReady] = useReducer(() => true, false);
   const hasSkippedInitialSaveRef = useRef(false);
-  const isReady =
-    state.connections.length > 0 ||
-    state.sessions.length > 0 ||
-    state.messages.length > 0 ||
-    state.selectedConnectionId !== undefined;
 
   useEffect(() => {
     dispatch({ type: "state.loaded", state: loadClientState(window.localStorage) });
+    markReady();
   }, []);
 
   useEffect(() => {
@@ -98,6 +95,8 @@ export function useA2AClient() {
   }
 
   async function sendMessage(text: string): Promise<void> {
+    setError(undefined);
+
     if (!selectedConnection) {
       setError("Select an agent connection first");
       return;
@@ -132,6 +131,7 @@ export function useA2AClient() {
         message: text,
       });
       dispatch({ type: "message.updated", message: { ...assistant, id: pendingAssistant.id } });
+      setError(undefined);
     } catch (cause) {
       const failed: ChatMessage = {
         ...pendingAssistant,

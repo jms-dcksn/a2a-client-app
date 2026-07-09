@@ -15,6 +15,17 @@ async function readJson<T>(response: Response): Promise<T> {
   return body as T;
 }
 
+async function readErrorMessage(response: Response): Promise<string> {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    const body = (await response.json()) as { error?: { message?: string } };
+    return body?.error?.message || `Request failed with HTTP ${response.status}`;
+  }
+
+  return `Request failed with HTTP ${response.status}`;
+}
+
 export async function saveConnection(input: ConnectionInput): Promise<ConnectionMetadata> {
   const body = await readJson<{ connection: ConnectionMetadata }>(
     await fetch("/api/connections", {
@@ -31,7 +42,7 @@ export async function deleteConnection(connectionId: string): Promise<void> {
     method: "DELETE",
   });
   if (!response.ok) {
-    throw new Error(`Could not delete connection: HTTP ${response.status}`);
+    throw new Error(await readErrorMessage(response));
   }
 }
 
