@@ -58,4 +58,85 @@ describe("local-store", () => {
     expect(localStorage.getItem("a2a-client-state")).not.toContain("Bearer");
     expect(loadClientState(localStorage)).toEqual(state);
   });
+
+  it("drops secret and unknown connection fields when loading stored state", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            bearerToken: "secret-token",
+            injected: "ignore-me",
+          },
+        ],
+        sessions: [],
+        messages: [],
+        selectedConnectionId: "agent-1",
+      }),
+    );
+
+    const state = loadClientState(localStorage);
+
+    expect(state.connections).toEqual([
+      {
+        id: "agent-1",
+        name: "Agent One",
+        baseUrl: "https://agent.example.com",
+        authMode: "bearer",
+        hasToken: true,
+        createdAt: "2026-07-09T00:00:00.000Z",
+        updatedAt: "2026-07-09T00:00:00.000Z",
+      },
+    ]);
+    expect(JSON.stringify(state)).not.toContain("secret-token");
+    expect(JSON.stringify(state)).not.toContain("ignore-me");
+  });
+
+  it("drops secret and unknown connection fields when saving state", () => {
+    saveClientState(localStorage, {
+      connections: [
+        {
+          id: "agent-1",
+          name: "Agent One",
+          baseUrl: "https://agent.example.com",
+          authMode: "bearer",
+          hasToken: true,
+          createdAt: "2026-07-09T00:00:00.000Z",
+          updatedAt: "2026-07-09T00:00:00.000Z",
+          bearerToken: "secret-token",
+          injected: "ignore-me",
+        } as ClientState["connections"][number],
+      ],
+      sessions: [],
+      messages: [],
+      selectedConnectionId: "agent-1",
+      selectedSessionId: undefined,
+    });
+
+    expect(localStorage.getItem("a2a-client-state")).toBe(
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        sessions: [],
+        messages: [],
+        selectedConnectionId: "agent-1",
+      }),
+    );
+  });
 });

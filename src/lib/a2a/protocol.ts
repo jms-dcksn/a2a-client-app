@@ -106,11 +106,15 @@ export function normalizeAgentCard(card: unknown): AgentCardSummary {
   };
 }
 
-export function selectJsonRpcUrl(card: AgentCardSummary, fallbackBaseUrl: string): string {
+export function selectJsonRpcUrl(card: AgentCardSummary): string {
   if (card.jsonRpcUrl) {
     return card.jsonRpcUrl;
   }
-  return `${fallbackBaseUrl.replace(/\/+$/, "")}/a2a/jsonrpc`;
+  throw new A2AClientError(
+    "No JSON-RPC interface found for this agent",
+    "UNSUPPORTED_PROTOCOL",
+    502,
+  );
 }
 
 export function buildSendMessageRequest(input: {
@@ -165,6 +169,12 @@ export function extractAssistantText(response: unknown): {
   contextId?: string;
 } {
   const root = asRecord(response);
+  const rootError = asRecord(root.error);
+  const errorMessage = readString(rootError, ["message"]);
+  if (errorMessage) {
+    throw new A2AClientError(errorMessage, "INVALID_RESPONSE", 502);
+  }
+
   const payload = asRecord(root.result ?? response);
   const taskId = readString(payload, ["id", "taskId", "task_id"]);
   const contextId = readString(payload, ["contextId", "context_id"]);

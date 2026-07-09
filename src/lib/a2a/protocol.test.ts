@@ -30,17 +30,26 @@ describe("A2A protocol helpers", () => {
     expect(card.skills[0].id).toBe("uipath_web_search");
   });
 
-  it("selects the discovered JSON-RPC URL before fallback", () => {
-    const url = selectJsonRpcUrl(
-      {
-        name: "Agent",
-        skills: [],
-        jsonRpcUrl: "https://agent.example.com/custom/jsonrpc",
-      },
-      "https://agent.example.com",
-    );
+  it("selects the discovered JSON-RPC URL", () => {
+    const url = selectJsonRpcUrl({
+      name: "Agent",
+      skills: [],
+      jsonRpcUrl: "https://agent.example.com/custom/jsonrpc",
+    });
 
     expect(url).toBe("https://agent.example.com/custom/jsonrpc");
+  });
+
+  it("throws unsupported protocol when discovery does not advertise JSON-RPC", () => {
+    expect(() =>
+      selectJsonRpcUrl(
+        {
+          name: "Agent",
+          skills: [],
+          httpJsonUrl: "https://agent.example.com/rest",
+        },
+      ),
+    ).toThrow("No JSON-RPC interface found for this agent");
   });
 
   it("builds the local agent SendMessage request shape", () => {
@@ -135,5 +144,16 @@ describe("A2A protocol helpers", () => {
 
   it("throws a typed error when no assistant text is found", () => {
     expect(() => extractAssistantText({ result: { id: "task-1" } })).toThrow(A2AClientError);
+  });
+
+  it("returns the root JSON-RPC error message when present", () => {
+    expect(() =>
+      extractAssistantText({
+        error: {
+          code: -32001,
+          message: "Agent execution failed",
+        },
+      }),
+    ).toThrow("Agent execution failed");
   });
 });

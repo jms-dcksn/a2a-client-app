@@ -142,6 +142,71 @@ describe("POST /api/chat", () => {
     });
   });
 
+  it("does not attach a saved token for unauthenticated connections", async () => {
+    mocks.readConnectionToken.mockResolvedValue("secret-token");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Open Agent",
+            supportedInterfaces: [
+              {
+                protocolBinding: "JSONRPC",
+                url: "https://agent.example.com/rpc",
+              },
+            ],
+            skills: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: {
+              id: "task-1",
+              artifacts: [{ parts: [{ text: "Hello from open agent" }] }],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-open",
+            name: "Open Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(mocks.readConnectionToken).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "https://agent.example.com/rpc",
+      expect.objectContaining({
+        headers: expect.not.objectContaining({
+          Authorization: expect.any(String),
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
   it("does not use a saved token when the requested base URL does not match the bound base URL", async () => {
     mocks.readConnectionToken.mockResolvedValue(undefined);
     const fetchMock = vi.fn();
@@ -348,6 +413,115 @@ describe("POST /api/chat", () => {
         code: "DISCOVERY_FAILED",
         message:
           "Discovered JSON-RPC URL origin must match the connection base URL origin",
+      },
+    });
+  });
+
+  it("returns unsupported protocol when discovery succeeds without a JSON-RPC interface", async () => {
+    mocks.readConnectionToken.mockResolvedValue(undefined);
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          name: "HTTP-only Agent",
+          supportedInterfaces: [
+            {
+              protocolBinding: "HTTP+JSON",
+              url: "https://agent.example.com/rest",
+            },
+          ],
+          skills: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-http",
+            name: "HTTP-only Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "UNSUPPORTED_PROTOCOL",
+        message: "No JSON-RPC interface found for this agent",
+      },
+    });
+  });
+
+  it("returns the root JSON-RPC error message when the agent responds with an error payload", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Agent",
+            supportedInterfaces: [
+              {
+                protocolBinding: "JSONRPC",
+                url: "https://agent.example.com/rpc",
+              },
+            ],
+            skills: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: -32001,
+              message: "Agent execution failed",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "INVALID_RESPONSE",
+        message: "Agent execution failed",
       },
     });
   });

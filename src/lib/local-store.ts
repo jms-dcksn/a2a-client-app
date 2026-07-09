@@ -11,6 +11,173 @@ const EMPTY_STATE: ClientState = {
   selectedSessionId: undefined,
 };
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function readString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function readBoolean(record: Record<string, unknown>, key: string): boolean | undefined {
+  const value = record[key];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function sanitizeSkill(value: unknown): { id: string; name: string; description?: string } | undefined {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const name = readString(record, "name");
+  if (!id || !name) {
+    return undefined;
+  }
+
+  return {
+    id,
+    name,
+    description: readString(record, "description"),
+  };
+}
+
+function sanitizeAgentCard(value: unknown) {
+  const record = asRecord(value);
+  const name = readString(record, "name");
+  if (!name) {
+    return undefined;
+  }
+
+  return {
+    name,
+    description: readString(record, "description"),
+    providerName: readString(record, "providerName"),
+    version: readString(record, "version"),
+    skills: Array.isArray(record.skills)
+      ? record.skills
+          .map(sanitizeSkill)
+          .filter((skill): skill is NonNullable<ReturnType<typeof sanitizeSkill>> => Boolean(skill))
+      : [],
+    jsonRpcUrl: readString(record, "jsonRpcUrl"),
+    httpJsonUrl: readString(record, "httpJsonUrl"),
+  };
+}
+
+function sanitizeConnection(value: unknown) {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const name = readString(record, "name");
+  const baseUrl = readString(record, "baseUrl");
+  const authMode = readString(record, "authMode");
+  const hasToken = readBoolean(record, "hasToken");
+  const createdAt = readString(record, "createdAt");
+  const updatedAt = readString(record, "updatedAt");
+  if (
+    !id ||
+    !name ||
+    !baseUrl ||
+    (authMode !== "none" && authMode !== "bearer") ||
+    hasToken === undefined ||
+    !createdAt ||
+    !updatedAt
+  ) {
+    return undefined;
+  }
+
+  return {
+    id,
+    name,
+    baseUrl,
+    authMode,
+    hasToken,
+    createdAt,
+    updatedAt,
+    agentCard: sanitizeAgentCard(record.agentCard),
+  };
+}
+
+function sanitizeSession(value: unknown) {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const connectionId = readString(record, "connectionId");
+  const title = readString(record, "title");
+  const createdAt = readString(record, "createdAt");
+  const updatedAt = readString(record, "updatedAt");
+  if (!id || !connectionId || !title || !createdAt || !updatedAt) {
+    return undefined;
+  }
+
+  return { id, connectionId, title, createdAt, updatedAt };
+}
+
+function sanitizeMessage(value: unknown) {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const sessionId = readString(record, "sessionId");
+  const role = readString(record, "role");
+  const content = readString(record, "content");
+  const status = readString(record, "status");
+  const createdAt = readString(record, "createdAt");
+  if (
+    !id ||
+    !sessionId ||
+    (role !== "user" && role !== "assistant" && role !== "system") ||
+    !content ||
+    (status !== "pending" && status !== "sent" && status !== "failed") ||
+    !createdAt
+  ) {
+    return undefined;
+  }
+
+  return {
+    id,
+    sessionId,
+    role,
+    content,
+    status,
+    createdAt,
+    a2aTaskId: readString(record, "a2aTaskId"),
+    a2aContextId: readString(record, "a2aContextId"),
+    error: readString(record, "error"),
+  };
+}
+
+function sanitizeClientState(value: unknown): ClientState {
+  const parsed = asRecord(value);
+  const connections = Array.isArray(parsed.connections)
+    ? parsed.connections
+        .map(sanitizeConnection)
+        .filter(
+          (
+            connection,
+          ): connection is NonNullable<ReturnType<typeof sanitizeConnection>> => Boolean(connection),
+        )
+    : [];
+  const safeConnections = connections.length > 0 ? connections : [getDefaultConnection()];
+
+  return {
+    connections: safeConnections,
+    sessions: Array.isArray(parsed.sessions)
+      ? parsed.sessions
+          .map(sanitizeSession)
+          .filter(
+            (session): session is NonNullable<ReturnType<typeof sanitizeSession>> =>
+              Boolean(session),
+          )
+      : [],
+    messages: Array.isArray(parsed.messages)
+      ? parsed.messages
+          .map(sanitizeMessage)
+          .filter(
+            (message): message is NonNullable<ReturnType<typeof sanitizeMessage>> =>
+              Boolean(message),
+          )
+      : [],
+    selectedConnectionId:
+      readString(parsed, "selectedConnectionId") ?? safeConnections[0]?.id,
+    selectedSessionId: readString(parsed, "selectedSessionId"),
+  };
+}
+
 export function loadClientState(storage: Storage): ClientState {
   const raw = storage.getItem(CLIENT_STATE_KEY);
   if (!raw) {
@@ -23,19 +190,7 @@ export function loadClientState(storage: Storage): ClientState {
   }
 
   try {
-    const parsed = JSON.parse(raw) as ClientState;
-    const connections =
-      Array.isArray(parsed.connections) && parsed.connections.length > 0
-        ? parsed.connections
-        : [getDefaultConnection()];
-
-    return {
-      connections,
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      selectedConnectionId: parsed.selectedConnectionId ?? connections[0]?.id,
-      selectedSessionId: parsed.selectedSessionId,
-    };
+    return sanitizeClientState(JSON.parse(raw));
   } catch {
     const defaultConnection = getDefaultConnection();
     return {
@@ -47,5 +202,5 @@ export function loadClientState(storage: Storage): ClientState {
 }
 
 export function saveClientState(storage: Storage, state: ClientState): void {
-  storage.setItem(CLIENT_STATE_KEY, JSON.stringify(state));
+  storage.setItem(CLIENT_STATE_KEY, JSON.stringify(sanitizeClientState(state)));
 }

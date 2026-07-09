@@ -13,16 +13,21 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-## Required Environment
+## Environment
 
-- `A2A_COOKIE_SECRET`: at least 32 bytes, used to encrypt bearer-token cookies.
-- `A2A_DEFAULT_AGENT_NAME`: optional display name for the default agent.
-- `A2A_DEFAULT_AGENT_URL`: optional default agent base URL.
-- `A2A_DEFAULT_AGENT_BEARER_TOKEN`: optional server-side token for the default
-  agent.
+- Required: `A2A_COOKIE_SECRET` with at least 32 bytes for encrypted bearer-token cookies.
+- Optional: `A2A_DEFAULT_AGENT_NAME`, `A2A_DEFAULT_AGENT_URL`, and
+  `A2A_DEFAULT_AGENT_BEARER_TOKEN` for the preloaded default connection.
 
 Bearer tokens entered in the UI are stored in encrypted HTTP-only cookies and
 are never returned to browser-readable state.
+
+## Vercel
+
+Set `A2A_COOKIE_SECRET` in the Vercel project environment before deploying.
+Add the optional `A2A_DEFAULT_AGENT_NAME`, `A2A_DEFAULT_AGENT_URL`, and
+`A2A_DEFAULT_AGENT_BEARER_TOKEN` variables only if you want Vercel to preseed a
+default agent connection.
 
 ## Verify
 

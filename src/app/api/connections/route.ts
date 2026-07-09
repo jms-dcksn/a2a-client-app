@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
-import { jsonError, readJsonBody, safeConnection } from "@/lib/server/http";
-import { saveConnectionToken } from "@/lib/server/token-cookies";
+import {
+  jsonError,
+  normalizeBaseUrl,
+  readJsonBody,
+  safeConnection,
+} from "@/lib/server/http";
+import {
+  clearConnectionToken,
+  readConnectionToken,
+  saveConnectionToken,
+} from "@/lib/server/token-cookies";
 import type { ConnectionInput } from "@/lib/types";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -21,12 +30,27 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const token = body.bearerToken?.trim();
+    const normalizedBaseUrl = normalizeBaseUrl(body.baseUrl);
+    const isBearer = Boolean(token) || body.authMode === "bearer";
+    let hasToken = Boolean(token);
+
+    if (!token && body.id) {
+      if (isBearer) {
+        hasToken = Boolean(await readConnectionToken(body.id, normalizedBaseUrl));
+        if (!hasToken) {
+          await clearConnectionToken(body.id);
+        }
+      } else {
+        await clearConnectionToken(body.id);
+      }
+    }
+
     const connection = safeConnection({
       id: body.id,
       name: body.name,
-      baseUrl: body.baseUrl,
-      authMode: token ? "bearer" : body.authMode,
-      hasToken: Boolean(token),
+      baseUrl: normalizedBaseUrl,
+      authMode: isBearer ? "bearer" : "none",
+      hasToken,
     });
 
     if (token) {

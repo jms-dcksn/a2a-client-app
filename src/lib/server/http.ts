@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 import { NextResponse } from "next/server";
 import type { ConnectionMetadata } from "@/lib/types";
 
@@ -20,7 +22,82 @@ export async function readJsonBody<T>(request: Request): Promise<T> {
   }
 }
 
-export function normalizeBaseUrl(baseUrl: string): string {
+function shouldBlockPrivateNetwork(options?: { blockPrivateNetwork?: boolean }): boolean {
+  return options?.blockPrivateNetwork ?? process.env.NODE_ENV === "production";
+}
+
+function normalizeHostname(hostname: string): string {
+  return hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+}
+
+function isPrivateIpv4Hostname(hostname: string): boolean {
+  const octets = hostname.split(".").map((segment) => Number.parseInt(segment, 10));
+  if (octets.length !== 4 || octets.some((octet) => Number.isNaN(octet))) {
+    return false;
+  }
+
+  const [first, second] = octets;
+  return (
+    first === 0 ||
+    first === 10 ||
+    first === 127 ||
+    (first === 100 && second >= 64 && second <= 127) ||
+    (first === 169 && second === 254) ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) ||
+    first >= 224 ||
+    hostname === "255.255.255.255"
+  );
+}
+
+function isPrivateIpv6Hostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return (
+    normalized === "::" ||
+    normalized === "::1" ||
+    normalized.startsWith("fc") ||
+    normalized.startsWith("fd") ||
+    normalized.startsWith("fe8") ||
+    normalized.startsWith("fe9") ||
+    normalized.startsWith("fea") ||
+    normalized.startsWith("feb")
+  );
+}
+
+function isPrivateNetworkHostname(hostname: string): boolean {
+  const normalized = normalizeHostname(hostname);
+  if (
+    normalized === "localhost" ||
+    normalized.endsWith(".localhost") ||
+    normalized === "host.docker.internal" ||
+    normalized.endsWith(".local") ||
+    normalized.endsWith(".localdomain") ||
+    normalized.endsWith(".internal") ||
+    normalized.endsWith(".home") ||
+    normalized.endsWith(".lan")
+  ) {
+    return true;
+  }
+
+  if (!normalized.includes(".") && isIP(normalized) === 0) {
+    return true;
+  }
+
+  const ipVersion = isIP(normalized);
+  if (ipVersion === 4) {
+    return isPrivateIpv4Hostname(normalized);
+  }
+  if (ipVersion === 6) {
+    return isPrivateIpv6Hostname(normalized);
+  }
+
+  return false;
+}
+
+export function normalizeBaseUrl(
+  baseUrl: string,
+  options?: { blockPrivateNetwork?: boolean },
+): string {
   let parsed: URL;
   try {
     parsed = new URL(baseUrl);
@@ -30,6 +107,10 @@ export function normalizeBaseUrl(baseUrl: string): string {
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new InvalidRequestError("Base URL must use http or https");
+  }
+
+  if (shouldBlockPrivateNetwork(options) && isPrivateNetworkHostname(parsed.hostname)) {
+    throw new InvalidRequestError("Base URL must not target a private network host");
   }
 
   return parsed.toString().replace(/\/+$/, "");
