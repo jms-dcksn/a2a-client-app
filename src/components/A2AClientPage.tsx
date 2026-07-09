@@ -67,7 +67,6 @@ export function A2AClientPage() {
       </div>
       <ConnectionModal
         connection={editingConnection}
-        key={`${editingConnection?.id ?? "new"}:${modalOpen ? "open" : "closed"}`}
         onClose={() => setModalOpen(false)}
         onSave={client.saveConnectionAndDiscover}
         open={modalOpen}

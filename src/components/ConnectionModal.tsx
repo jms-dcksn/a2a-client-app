@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { ConnectionInput, ConnectionMetadata } from "@/lib/types";
 
@@ -11,34 +11,54 @@ interface ConnectionModalProps {
   onSave: (input: ConnectionInput) => Promise<void>;
 }
 
-function getInitialFormState(connection?: ConnectionMetadata) {
-  return {
-    name: connection?.name || "",
-    baseUrl: connection?.baseUrl || "",
-    bearerToken: "",
-  };
-}
-
 export function ConnectionModal({
   open,
   connection,
   onClose,
   onSave,
 }: ConnectionModalProps) {
-  const [name, setName] = useState(() => getInitialFormState(connection).name);
-  const [baseUrl, setBaseUrl] = useState(() => getInitialFormState(connection).baseUrl);
-  const [bearerToken, setBearerToken] = useState(() => getInitialFormState(connection).bearerToken);
+  const formRef = useRef<HTMLFormElement>(null);
   const [isSaving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !formRef.current) {
+      return;
+    }
+
+    const form = formRef.current;
+    const nameInput = form.elements.namedItem("name");
+    const baseUrlInput = form.elements.namedItem("baseUrl");
+    const bearerTokenInput = form.elements.namedItem("bearerToken");
+
+    if (!(nameInput instanceof HTMLInputElement)) {
+      return;
+    }
+    if (!(baseUrlInput instanceof HTMLInputElement)) {
+      return;
+    }
+    if (!(bearerTokenInput instanceof HTMLInputElement)) {
+      return;
+    }
+
+    nameInput.value = connection?.name ?? "";
+    baseUrlInput.value = connection?.baseUrl ?? "";
+    bearerTokenInput.value = "";
+  }, [connection, open]);
 
   if (!open) {
     return null;
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
 
     try {
+      const formData = new FormData(event.currentTarget);
+      const name = String(formData.get("name") ?? "");
+      const baseUrl = String(formData.get("baseUrl") ?? "");
+      const bearerToken = String(formData.get("bearerToken") ?? "").trim();
+
       await onSave({
         id: connection?.id,
         name,
@@ -66,34 +86,31 @@ export function ConnectionModal({
             <span className="sr-only">Close</span>
           </button>
         </div>
-        <form className="space-y-4 p-5" onSubmit={submit}>
+        <form className="space-y-4 p-5" onSubmit={submit} ref={formRef}>
           <label className="block">
             <span className="text-sm font-medium text-slate-700">Name</span>
             <input
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-              onChange={(event) => setName(event.target.value)}
+              name="name"
               required
-              value={name}
             />
           </label>
           <label className="block">
             <span className="text-sm font-medium text-slate-700">Base URL</span>
             <input
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-              onChange={(event) => setBaseUrl(event.target.value)}
+              name="baseUrl"
               placeholder="https://agent.example.com"
               required
-              value={baseUrl}
             />
           </label>
           <label className="block">
             <span className="text-sm font-medium text-slate-700">Bearer token</span>
             <input
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-              onChange={(event) => setBearerToken(event.target.value)}
-              placeholder={connection?.hasToken ? "Token saved for this browser session" : ""}
+              name="bearerToken"
+              placeholder={connection?.hasToken ? "Encrypted token saved" : ""}
               type="password"
-              value={bearerToken}
             />
           </label>
           <div className="flex justify-end gap-2 pt-2">

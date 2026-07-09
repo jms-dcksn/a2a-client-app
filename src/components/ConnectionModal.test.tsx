@@ -1,0 +1,91 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ConnectionMetadata } from "@/lib/types";
+import { ConnectionModal } from "./ConnectionModal";
+
+function createConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
+  return {
+    id: "conn-1",
+    name: "Agent One",
+    baseUrl: "https://agent-one.example.com",
+    authMode: "bearer",
+    hasToken: true,
+    createdAt: "2026-07-09T00:00:00.000Z",
+    updatedAt: "2026-07-09T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("ConnectionModal", () => {
+  it("reinitializes edit state from props without requiring a remount", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+    );
+
+    expect(screen.getByLabelText("Name")).toHaveValue("Agent One");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("https://agent-one.example.com");
+    expect(screen.getByLabelText("Bearer token")).toHaveAttribute("placeholder", "Encrypted token saved");
+
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Dirty draft");
+    await user.type(screen.getByLabelText("Bearer token"), "secret-token");
+
+    rerender(
+      <ConnectionModal
+        connection={createConnection({
+          id: "conn-2",
+          name: "Agent Two",
+          baseUrl: "https://agent-two.example.com",
+          hasToken: false,
+        })}
+        onClose={onClose}
+        onSave={onSave}
+        open
+      />,
+    );
+
+    expect(screen.getByLabelText("Name")).toHaveValue("Agent Two");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("https://agent-two.example.com");
+    expect(screen.getByLabelText("Bearer token")).toHaveValue("");
+    expect(screen.getByLabelText("Bearer token")).toHaveAttribute("placeholder", "");
+  });
+
+  it("resets the form when reopening for a new connection and submits the token from form data", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+    );
+
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Edited name");
+    await user.clear(screen.getByLabelText("Base URL"));
+    await user.type(screen.getByLabelText("Base URL"), "https://edited.example.com");
+
+    rerender(<ConnectionModal onClose={onClose} onSave={onSave} open={false} />);
+    rerender(<ConnectionModal onClose={onClose} onSave={onSave} open />);
+
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("");
+
+    await user.type(screen.getByLabelText("Name"), "Fresh agent");
+    await user.type(screen.getByLabelText("Base URL"), "https://fresh.example.com");
+    await user.type(screen.getByLabelText("Bearer token"), "fresh-token");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      id: undefined,
+      name: "Fresh agent",
+      baseUrl: "https://fresh.example.com",
+      authMode: "bearer",
+      bearerToken: "fresh-token",
+    });
+  });
+});

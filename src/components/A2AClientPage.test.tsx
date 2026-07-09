@@ -1,13 +1,179 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage, ClientState, ConnectionMetadata, Session } from "@/lib/types";
 import { A2AClientPage } from "./A2AClientPage";
 
+const mocks = vi.hoisted(() => ({
+  createSession: vi.fn(),
+  dispatch: vi.fn(),
+  refreshAgentCard: vi.fn(),
+  removeConnection: vi.fn(),
+  saveConnectionAndDiscover: vi.fn(),
+  sendMessage: vi.fn(),
+}));
+
+let currentClient: ReturnType<typeof createClient>;
+
+vi.mock("@/hooks/useA2AClient", () => ({
+  useA2AClient: () => currentClient,
+}));
+
+function createConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
+  return {
+    id: "conn-1",
+    name: "UiPath Web Search Agent",
+    baseUrl: "https://agent-one.example.com",
+    authMode: "bearer",
+    hasToken: true,
+    createdAt: "2026-07-09T00:00:00.000Z",
+    updatedAt: "2026-07-09T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function createSession(overrides: Partial<Session> = {}): Session {
+  return {
+    id: "session-1",
+    connectionId: "conn-1",
+    title: "Session One",
+    createdAt: "2026-07-09T00:00:00.000Z",
+    updatedAt: "2026-07-09T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) {
+  const connections = [
+    createConnection(),
+    createConnection({
+      id: "conn-2",
+      name: "Second Agent",
+      baseUrl: "https://agent-two.example.com",
+      hasToken: false,
+    }),
+  ];
+  const sessions = [
+    createSession(),
+    createSession({
+      id: "session-2",
+      title: "Session Two",
+    }),
+    createSession({
+      id: "session-3",
+      connectionId: "conn-2",
+      title: "Second Agent Session",
+    }),
+  ];
+  const state: ClientState = {
+    connections,
+    sessions,
+    messages: [],
+    selectedConnectionId: "conn-1",
+    selectedSessionId: "session-1",
+  };
+
+  return {
+    state,
+    isReady: true,
+    error: undefined,
+    selectedConnection: connections[0],
+    selectedSession: sessions[0],
+    visibleSessions: sessions.filter((session) => session.connectionId === "conn-1"),
+    visibleMessages: [] as ChatMessage[],
+    dispatch: mocks.dispatch,
+    saveConnectionAndDiscover: mocks.saveConnectionAndDiscover,
+    removeConnection: mocks.removeConnection,
+    refreshAgentCard: mocks.refreshAgentCard,
+    createSession: mocks.createSession,
+    sendMessage: mocks.sendMessage,
+    ...overrides,
+  };
+}
+
 describe("A2AClientPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentClient = createClient();
+  });
+
   it("renders the client shell", () => {
     render(<A2AClientPage />);
 
     expect(screen.getByText("A2A Client")).toBeInTheDocument();
     expect(screen.getAllByText("UiPath Web Search Agent").length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText("Message the selected agent")).toBeInTheDocument();
+  });
+
+  it("dispatches connection and session selection and creates a new session for the selected connection", async () => {
+    const user = userEvent.setup();
+
+    render(<A2AClientPage />);
+
+    await user.click(screen.getByRole("button", { name: /second agent/i }));
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      type: "connection.selected",
+      connectionId: "conn-2",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Session Two" }));
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      type: "session.selected",
+      sessionId: "session-2",
+    });
+
+    await user.click(screen.getByRole("button", { name: /new session/i }));
+    expect(mocks.createSession).toHaveBeenCalledWith("conn-1");
+  });
+
+  it("opens the edit modal with prefilled values and resets to a blank form for a new connection", async () => {
+    const user = userEvent.setup();
+
+    render(<A2AClientPage />);
+
+    await user.click(screen.getAllByRole("button", { name: /edit connection/i })[0]);
+
+    expect(screen.getByRole("heading", { name: "Agent connection" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("UiPath Web Search Agent");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("https://agent-one.example.com");
+    expect(screen.getByLabelText("Bearer token")).toHaveAttribute("placeholder", "Encrypted token saved");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: /add connection/i }));
+
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("");
+    expect(screen.getByLabelText("Bearer token")).toHaveAttribute("placeholder", "");
+  });
+
+  it("disables the composer until a connection is selected and forwards sends through the coordinator", async () => {
+    const user = userEvent.setup();
+    currentClient = createClient({
+      state: {
+        ...createClient().state,
+        selectedConnectionId: undefined,
+        selectedSessionId: undefined,
+      },
+      selectedConnection: undefined,
+      selectedSession: undefined,
+      visibleSessions: [],
+    });
+
+    const { rerender } = render(<A2AClientPage />);
+
+    const input = screen.getByPlaceholderText("Message the selected agent");
+    const send = screen.getByRole("button", { name: "Send" });
+
+    expect(input).toBeDisabled();
+    expect(send).toBeDisabled();
+
+    currentClient = createClient();
+    rerender(<A2AClientPage />);
+
+    await user.type(screen.getByPlaceholderText("Message the selected agent"), "  Hello agent  ");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(mocks.sendMessage).toHaveBeenCalledWith("Hello agent");
   });
 });
