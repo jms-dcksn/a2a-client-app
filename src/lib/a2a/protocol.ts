@@ -140,6 +140,25 @@ function collectTextParts(value: unknown): string[] {
     .filter((text): text is string => Boolean(text));
 }
 
+function buildAssistantTextResult(text: string, taskId?: string, contextId?: string): {
+  text: string;
+  taskId?: string;
+  contextId?: string;
+} {
+  const result: {
+    text: string;
+    taskId?: string;
+    contextId?: string;
+  } = { text };
+  if (taskId) {
+    result.taskId = taskId;
+  }
+  if (contextId) {
+    result.contextId = contextId;
+  }
+  return result;
+}
+
 export function extractAssistantText(response: unknown): {
   text: string;
   taskId?: string;
@@ -150,18 +169,18 @@ export function extractAssistantText(response: unknown): {
   const taskId = readString(payload, ["id", "taskId", "task_id"]);
   const contextId = readString(payload, ["contextId", "context_id"]);
 
-  const artifactText = readArray(payload, ["artifacts"])
-    .flatMap((artifact) => collectTextParts(artifact))
-    .join("\n")
-    .trim();
-  if (artifactText) {
-    return { text: artifactText, taskId, contextId };
+  const artifacts = readArray(payload, ["artifacts"]);
+  for (let index = artifacts.length - 1; index >= 0; index -= 1) {
+    const artifactText = collectTextParts(artifacts[index]).join("\n").trim();
+    if (artifactText) {
+      return buildAssistantTextResult(artifactText, taskId, contextId);
+    }
   }
 
   const status = asRecord(payload.status);
   const statusText = collectTextParts(asRecord(status.message)).join("\n").trim();
   if (statusText) {
-    return { text: statusText, taskId, contextId };
+    return buildAssistantTextResult(statusText, taskId, contextId);
   }
 
   const historyText = readArray(payload, ["history"])
@@ -169,7 +188,7 @@ export function extractAssistantText(response: unknown): {
     .filter(Boolean)
     .at(-1);
   if (historyText) {
-    return { text: historyText, taskId, contextId };
+    return buildAssistantTextResult(historyText, taskId, contextId);
   }
 
   throw new A2AClientError("A2A response did not include assistant text", "INVALID_RESPONSE");

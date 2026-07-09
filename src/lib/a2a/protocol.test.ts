@@ -90,6 +90,52 @@ describe("A2A protocol helpers", () => {
     });
   });
 
+  it("selects only the last text-bearing artifact from a multi-artifact response", () => {
+    const result = extractAssistantText({
+      result: {
+        id: "task-2",
+        artifacts: [
+          {
+            name: "draft",
+            parts: [{ text: "Draft response." }],
+          },
+          {
+            name: "final",
+            parts: [{ text: "Final response." }],
+          },
+          {
+            name: "metadata",
+            parts: [{ data: { type: "ignored" } }],
+          },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Final response.",
+      taskId: "task-2",
+    });
+  });
+
+  it("falls back to the status message when no artifact text exists", () => {
+    const result = extractAssistantText({
+      result: {
+        id: "task-3",
+        status: {
+          state: "completed",
+          message: {
+            parts: [{ text: "Status fallback text." }],
+          },
+        },
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Status fallback text.",
+      taskId: "task-3",
+    });
+  });
+
   it("throws a typed error when no assistant text is found", () => {
     expect(() => extractAssistantText({ result: { id: "task-1" } })).toThrow(A2AClientError);
   });
