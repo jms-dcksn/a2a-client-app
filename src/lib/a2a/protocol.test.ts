@@ -9,23 +9,20 @@ import {
 
 describe("A2A protocol helpers", () => {
   it("normalizes snake_case supported interfaces from the local agent", () => {
-    const card = normalizeAgentCard(
-      {
-        name: "UiPath Web Search Agent",
-        description: "A2A agent backed by UiPath MCP",
-        provider: { organization: "UiPath Playground" },
-        version: "0.1.0",
-        skills: [{ id: "uipath_web_search", name: "UiPath MCP Web Search" }],
-        supported_interfaces: [
-          {
-            protocol_binding: "JSONRPC",
-            protocol_version: "1.0",
-            url: "https://tidy-log-6164.fly.dev/a2a/jsonrpc",
-          },
-        ],
-      },
-      "https://tidy-log-6164.fly.dev",
-    );
+    const card = normalizeAgentCard({
+      name: "UiPath Web Search Agent",
+      description: "A2A agent backed by UiPath MCP",
+      provider: { organization: "UiPath Playground" },
+      version: "0.1.0",
+      skills: [{ id: "uipath_web_search", name: "UiPath MCP Web Search" }],
+      supported_interfaces: [
+        {
+          protocol_binding: "JSONRPC",
+          protocol_version: "1.0",
+          url: "https://tidy-log-6164.fly.dev/a2a/jsonrpc",
+        },
+      ],
+    });
 
     expect(card.name).toBe("UiPath Web Search Agent");
     expect(card.providerName).toBe("UiPath Playground");

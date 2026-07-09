@@ -28,7 +28,7 @@ async function discoverJsonRpcUrl(baseUrl: string): Promise<string> {
     return `${baseUrl}/a2a/jsonrpc`;
   }
 
-  const card = normalizeAgentCard(await response.json(), baseUrl);
+  const card = normalizeAgentCard(await response.json());
   return resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card, baseUrl), baseUrl);
 }
 

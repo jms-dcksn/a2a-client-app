@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_AGENT_NAME, DEFAULT_AGENT_URL, DEFAULT_CONNECTION_ID } from "@/lib/defaults";
+import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
 import { getServerConfig, requireCookieSecret } from "./env";
 
 const envKeys = [

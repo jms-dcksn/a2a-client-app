@@ -31,7 +31,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    const card = normalizeAgentCard(await response.json(), baseUrl);
+    const card = normalizeAgentCard(await response.json());
     return NextResponse.json({ agentCard: card });
   } catch (error) {
     if (isInvalidRequestError(error)) {

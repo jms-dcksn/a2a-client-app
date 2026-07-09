@@ -70,7 +70,7 @@ function normalizeSkill(value: unknown): AgentSkillSummary | undefined {
   };
 }
 
-export function normalizeAgentCard(card: unknown, fallbackBaseUrl: string): AgentCardSummary {
+export function normalizeAgentCard(card: unknown): AgentCardSummary {
   const record = asRecord(card);
   const provider = asRecord(record.provider);
   const interfaces = readArray(record, ["supportedInterfaces", "supported_interfaces"]);
