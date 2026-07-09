@@ -1,0 +1,74 @@
+export type AuthMode = "none" | "bearer";
+
+export type MessageRole = "user" | "assistant" | "system";
+
+export type MessageStatus = "pending" | "sent" | "failed";
+
+export interface AgentSkillSummary {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface AgentCardSummary {
+  name: string;
+  description?: string;
+  providerName?: string;
+  version?: string;
+  skills: AgentSkillSummary[];
+  jsonRpcUrl?: string;
+  httpJsonUrl?: string;
+}
+
+export interface ConnectionMetadata {
+  id: string;
+  name: string;
+  baseUrl: string;
+  authMode: AuthMode;
+  hasToken: boolean;
+  createdAt: string;
+  updatedAt: string;
+  agentCard?: AgentCardSummary;
+}
+
+export interface Session {
+  id: string;
+  connectionId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  sessionId: string;
+  role: MessageRole;
+  content: string;
+  status: MessageStatus;
+  createdAt: string;
+  a2aTaskId?: string;
+  a2aContextId?: string;
+  error?: string;
+}
+
+export interface ClientState {
+  connections: ConnectionMetadata[];
+  sessions: Session[];
+  messages: ChatMessage[];
+  selectedConnectionId?: string;
+  selectedSessionId?: string;
+}
+
+export interface ConnectionInput {
+  id?: string;
+  name: string;
+  baseUrl: string;
+  authMode: AuthMode;
+  bearerToken?: string;
+}
+
+export interface ChatRequestInput {
+  connection: ConnectionMetadata;
+  sessionId: string;
+  message: string;
+}
