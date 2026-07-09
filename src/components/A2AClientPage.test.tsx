@@ -107,8 +107,7 @@ describe("A2AClientPage", () => {
 
   it("dispatches connection and session selection and creates a new session for the selected connection", async () => {
     const user = userEvent.setup();
-
-    render(<A2AClientPage />);
+    const { rerender } = render(<A2AClientPage />);
 
     await user.click(screen.getByRole("button", { name: /second agent/i }));
     expect(mocks.dispatch).toHaveBeenCalledWith({
@@ -116,14 +115,26 @@ describe("A2AClientPage", () => {
       connectionId: "conn-2",
     });
 
-    await user.click(screen.getByRole("button", { name: "Session Two" }));
+    currentClient = createClient({
+      state: {
+        ...currentClient.state,
+        selectedConnectionId: "conn-2",
+        selectedSessionId: "session-3",
+      },
+      selectedConnection: currentClient.state.connections[1],
+      selectedSession: currentClient.state.sessions[2],
+      visibleSessions: currentClient.state.sessions.filter((session) => session.connectionId === "conn-2"),
+    });
+    rerender(<A2AClientPage />);
+
+    await user.click(screen.getByRole("button", { name: "Second Agent Session" }));
     expect(mocks.dispatch).toHaveBeenCalledWith({
       type: "session.selected",
-      sessionId: "session-2",
+      sessionId: "session-3",
     });
 
     await user.click(screen.getByRole("button", { name: /new session/i }));
-    expect(mocks.createSession).toHaveBeenCalledWith("conn-1");
+    expect(mocks.createSession).toHaveBeenCalledWith("conn-2");
   });
 
   it("opens the edit modal with prefilled values and resets to a blank form for a new connection", async () => {
