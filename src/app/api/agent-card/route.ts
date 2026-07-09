@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { normalizeAgentCard } from "@/lib/a2a/protocol";
-import { jsonError, normalizeBaseUrl, readJsonBody } from "@/lib/server/http";
+import {
+  isInvalidRequestError,
+  jsonError,
+  normalizeBaseUrl,
+  readJsonBody,
+} from "@/lib/server/http";
 import type { ConnectionMetadata } from "@/lib/types";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -29,6 +34,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     const card = normalizeAgentCard(await response.json(), baseUrl);
     return NextResponse.json({ agentCard: card });
   } catch (error) {
+    if (isInvalidRequestError(error)) {
+      return jsonError("INVALID_REQUEST", error.message, 400);
+    }
+
     const message = error instanceof Error ? error.message : "Could not read agent card";
     return jsonError("DISCOVERY_FAILED", message, 502);
   }

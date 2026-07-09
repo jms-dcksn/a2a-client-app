@@ -41,6 +41,7 @@ describe("POST /api/connections", () => {
     expect(body.connection.hasToken).toBe(true);
     expect(JSON.stringify(body)).not.toContain("secret-token");
     expect(cookieSet).toHaveBeenCalledOnce();
+    expect(cookieSet.mock.calls[0]?.[1]).not.toContain("secret-token");
   });
 
   it("rejects non-http base URLs", async () => {

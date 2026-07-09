@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
 
     if (token) {
-      await saveConnectionToken(connection.id, token);
+      await saveConnectionToken(connection.id, token, connection.baseUrl);
     }
 
     return NextResponse.json({ connection });

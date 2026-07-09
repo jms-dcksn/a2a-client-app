@@ -61,4 +61,35 @@ describe("POST /api/agent-card", () => {
       expect.objectContaining({ method: "GET" }),
     );
   });
+
+  it("returns INVALID_REQUEST for an invalid base URL", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/agent-card", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Weather",
+            baseUrl: "notaurl",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Base URL must be absolute",
+      },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

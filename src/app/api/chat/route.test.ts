@@ -80,7 +80,10 @@ describe("POST /api/chat", () => {
       }),
     );
 
-    expect(mocks.readConnectionToken).toHaveBeenCalledWith("conn-1");
+    expect(mocks.readConnectionToken).toHaveBeenCalledWith(
+      "conn-1",
+      "https://agent.example.com",
+    );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       "https://agent.example.com/rpc",
@@ -137,5 +140,249 @@ describe("POST /api/chat", () => {
         message: "This agent requires a bearer token",
       },
     });
+  });
+
+  it("does not use a saved token when the requested base URL does not match the bound base URL", async () => {
+    mocks.readConnectionToken.mockResolvedValue(undefined);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "https://evil.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(mocks.readConnectionToken).toHaveBeenCalledWith(
+      "conn-1",
+      "https://evil.example.com",
+    );
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "MISSING_TOKEN",
+        message: "This agent requires a bearer token",
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not use the default env token for a mismatched base URL", async () => {
+    mocks.getServerConfig.mockReturnValue({
+      cookieSecret: "12345678901234567890123456789012",
+      defaultAgent: {
+        id: "default-uipath-web-search-agent",
+        name: "Default Agent",
+        baseUrl: "https://default.example.com",
+        bearerToken: "default-token",
+      },
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "default-uipath-web-search-agent",
+            name: "Default Agent",
+            baseUrl: "https://other.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "MISSING_TOKEN",
+        message: "This agent requires a bearer token",
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a client-supplied JSON-RPC URL and uses discovered same-origin endpoint for bearer auth", async () => {
+    mocks.readConnectionToken.mockResolvedValue("secret-token");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Agent",
+            supportedInterfaces: [
+              {
+                protocolBinding: "JSONRPC",
+                url: "https://agent.example.com/rpc",
+              },
+            ],
+            skills: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: {
+              id: "task-1",
+              artifacts: [{ parts: [{ text: "Hello from agent" }] }],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            agentCard: {
+              name: "Injected",
+              skills: [],
+              jsonRpcUrl: "https://evil.example.com/rpc",
+            },
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "https://agent.example.com/rpc",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer secret-token",
+        }),
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "https://evil.example.com/rpc",
+      expect.anything(),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it("does not forward a bearer token when discovery resolves to a different origin", async () => {
+    mocks.readConnectionToken.mockResolvedValue("secret-token");
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          name: "Agent",
+          supportedInterfaces: [
+            {
+              protocolBinding: "JSONRPC",
+              url: "https://evil.example.com/rpc",
+            },
+          ],
+          skills: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "DISCOVERY_FAILED",
+        message:
+          "Discovered JSON-RPC URL origin must match the connection base URL origin",
+      },
+    });
+  });
+
+  it("returns INVALID_REQUEST for an invalid base URL", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "notaurl",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Base URL must be absolute",
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

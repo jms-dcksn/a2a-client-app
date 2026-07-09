@@ -7,7 +7,13 @@ import {
   selectJsonRpcUrl,
 } from "@/lib/a2a/protocol";
 import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
-import { jsonError, normalizeBaseUrl, readJsonBody } from "@/lib/server/http";
+import {
+  isInvalidRequestError,
+  jsonError,
+  normalizeBaseUrl,
+  readJsonBody,
+  resolveAllowedJsonRpcUrl,
+} from "@/lib/server/http";
 import { getServerConfig } from "@/lib/server/env";
 import { readConnectionToken } from "@/lib/server/token-cookies";
 import type { ChatRequestInput } from "@/lib/types";
@@ -23,16 +29,25 @@ async function discoverJsonRpcUrl(baseUrl: string): Promise<string> {
   }
 
   const card = normalizeAgentCard(await response.json(), baseUrl);
-  return selectJsonRpcUrl(card, baseUrl);
+  return resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card, baseUrl), baseUrl);
 }
 
-async function resolveBearerToken(connectionId: string): Promise<string | undefined> {
+async function resolveBearerToken(
+  connectionId: string,
+  normalizedBaseUrl: string,
+): Promise<string | undefined> {
   const config = getServerConfig();
   if (connectionId === DEFAULT_CONNECTION_ID && config.defaultAgent.bearerToken) {
-    return config.defaultAgent.bearerToken;
+    try {
+      if (normalizeBaseUrl(config.defaultAgent.baseUrl) === normalizedBaseUrl) {
+        return config.defaultAgent.bearerToken;
+      }
+    } catch {
+      return undefined;
+    }
   }
 
-  return readConnectionToken(connectionId);
+  return readConnectionToken(connectionId, normalizedBaseUrl);
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -49,12 +64,12 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const baseUrl = normalizeBaseUrl(body.connection.baseUrl);
-    const token = await resolveBearerToken(body.connection.id);
+    const token = await resolveBearerToken(body.connection.id, baseUrl);
     if (body.connection.authMode === "bearer" && !token) {
       return jsonError("MISSING_TOKEN", "This agent requires a bearer token", 401);
     }
 
-    const jsonRpcUrl = body.connection.agentCard?.jsonRpcUrl || (await discoverJsonRpcUrl(baseUrl));
+    const jsonRpcUrl = await discoverJsonRpcUrl(baseUrl);
     const a2aResponse = await fetch(jsonRpcUrl, {
       method: "POST",
       headers: {
@@ -88,6 +103,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       },
     });
   } catch (error) {
+    if (isInvalidRequestError(error)) {
+      const code =
+        error.message === "Discovered JSON-RPC URL origin must match the connection base URL origin"
+          ? "DISCOVERY_FAILED"
+          : "INVALID_REQUEST";
+      const status = code === "DISCOVERY_FAILED" ? 502 : 400;
+      return jsonError(code, error.message, status);
+    }
+
     if (error instanceof A2AClientError) {
       return jsonError(error.code, error.message, error.status || 502);
     }

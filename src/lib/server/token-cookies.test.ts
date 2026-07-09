@@ -49,10 +49,13 @@ describe("token-cookies", () => {
   });
 
   it("saves cookies with the security attributes the browser expects", async () => {
-    await saveConnectionToken("connection-1", "token-value");
+    await saveConnectionToken("connection-1", "token-value", "https://agent.example.com");
 
     expect(mocks.sealToken).toHaveBeenCalledWith(
-      "token-value",
+      JSON.stringify({
+        token: "token-value",
+        baseUrl: "https://agent.example.com",
+      }),
       "12345678901234567890123456789012",
     );
     expect(mocks.cookieStore.set).toHaveBeenCalledWith(
@@ -86,9 +89,16 @@ describe("token-cookies", () => {
 
   it("reads and unseals a saved token from the cookie store", async () => {
     mocks.cookieStore.get.mockReturnValue({ value: "sealed-value" });
-    mocks.unsealToken.mockResolvedValue("plain-token");
+    mocks.unsealToken.mockResolvedValue(
+      JSON.stringify({
+        token: "plain-token",
+        baseUrl: "https://agent.example.com",
+      }),
+    );
 
-    await expect(readConnectionToken("connection-1")).resolves.toBe("plain-token");
+    await expect(
+      readConnectionToken("connection-1", "https://agent.example.com"),
+    ).resolves.toBe("plain-token");
     expect(mocks.cookieStore.get).toHaveBeenCalledWith(
       getConnectionTokenCookieName("connection-1"),
     );
@@ -96,5 +106,19 @@ describe("token-cookies", () => {
       "sealed-value",
       "12345678901234567890123456789012",
     );
+  });
+
+  it("returns undefined when the saved token is bound to a different base URL", async () => {
+    mocks.cookieStore.get.mockReturnValue({ value: "sealed-value" });
+    mocks.unsealToken.mockResolvedValue(
+      JSON.stringify({
+        token: "plain-token",
+        baseUrl: "https://agent.example.com",
+      }),
+    );
+
+    await expect(
+      readConnectionToken("connection-1", "https://other.example.com"),
+    ).resolves.toBeUndefined();
   });
 });
