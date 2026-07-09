@@ -1,5 +1,12 @@
 import { getDefaultConnection } from "./defaults";
-import type { ClientState } from "./types";
+import type {
+  AgentCardSummary,
+  AgentSkillSummary,
+  ChatMessage,
+  ClientState,
+  ConnectionMetadata,
+  Session,
+} from "./types";
 
 export const CLIENT_STATE_KEY = "a2a-client-state";
 
@@ -25,7 +32,7 @@ function readBoolean(record: Record<string, unknown>, key: string): boolean | un
   return typeof value === "boolean" ? value : undefined;
 }
 
-function sanitizeSkill(value: unknown): { id: string; name: string; description?: string } | undefined {
+function sanitizeSkill(value: unknown): AgentSkillSummary | undefined {
   const record = asRecord(value);
   const id = readString(record, "id");
   const name = readString(record, "name");
@@ -40,7 +47,7 @@ function sanitizeSkill(value: unknown): { id: string; name: string; description?
   };
 }
 
-function sanitizeAgentCard(value: unknown) {
+function sanitizeAgentCard(value: unknown): AgentCardSummary | undefined {
   const record = asRecord(value);
   const name = readString(record, "name");
   if (!name) {
@@ -62,7 +69,7 @@ function sanitizeAgentCard(value: unknown) {
   };
 }
 
-function sanitizeConnection(value: unknown) {
+function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
   const record = asRecord(value);
   const id = readString(record, "id");
   const name = readString(record, "name");
@@ -95,7 +102,7 @@ function sanitizeConnection(value: unknown) {
   };
 }
 
-function sanitizeSession(value: unknown) {
+function sanitizeSession(value: unknown): Session | undefined {
   const record = asRecord(value);
   const id = readString(record, "id");
   const connectionId = readString(record, "connectionId");
@@ -109,7 +116,7 @@ function sanitizeSession(value: unknown) {
   return { id, connectionId, title, createdAt, updatedAt };
 }
 
-function sanitizeMessage(value: unknown) {
+function sanitizeMessage(value: unknown): ChatMessage | undefined {
   const record = asRecord(value);
   const id = readString(record, "id");
   const sessionId = readString(record, "sessionId");
