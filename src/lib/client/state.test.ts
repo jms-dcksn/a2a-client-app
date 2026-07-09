@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { clientReducer, createSessionTitle } from "./state";
+import type { ClientState } from "@/lib/types";
+
+const baseState: ClientState = {
+  connections: [],
+  sessions: [],
+  messages: [],
+};
+
+describe("client state", () => {
+  it("creates short session titles from user messages", () => {
+    expect(createSessionTitle("Search the web for UiPath AgentHub updates")).toBe(
+      "Search the web for UiPath AgentHub updates",
+    );
+    expect(createSessionTitle("   ")).toBe("New chat");
+  });
+
+  it("upserts a connection and selects it", () => {
+    const state = clientReducer(baseState, {
+      type: "connection.saved",
+      connection: {
+        id: "agent-1",
+        name: "Agent One",
+        baseUrl: "https://agent.example.com",
+        authMode: "bearer",
+        hasToken: true,
+        createdAt: "2026-07-09T00:00:00.000Z",
+        updatedAt: "2026-07-09T00:00:00.000Z",
+      },
+    });
+
+    expect(state.connections).toHaveLength(1);
+    expect(state.selectedConnectionId).toBe("agent-1");
+  });
+
+  it("removes sessions and messages when deleting a connection", () => {
+    const state = clientReducer(
+      {
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        sessions: [
+          {
+            id: "session-1",
+            connectionId: "agent-1",
+            title: "Hello",
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        messages: [
+          {
+            id: "message-1",
+            sessionId: "session-1",
+            role: "user",
+            content: "Hello",
+            status: "sent",
+            createdAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        selectedConnectionId: "agent-1",
+        selectedSessionId: "session-1",
+      },
+      { type: "connection.deleted", connectionId: "agent-1" },
+    );
+
+    expect(state.connections).toEqual([]);
+    expect(state.sessions).toEqual([]);
+    expect(state.messages).toEqual([]);
+    expect(state.selectedConnectionId).toBeUndefined();
+    expect(state.selectedSessionId).toBeUndefined();
+  });
+});
