@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
-import { getServerConfig, requireCookieSecret } from "./env";
+import {
+  getOrchestratorConfig,
+  getServerConfig,
+  requireCookieSecret,
+} from "./env";
 
 const envKeys = [
   "A2A_COOKIE_SECRET",
   "A2A_DEFAULT_AGENT_NAME",
   "A2A_DEFAULT_AGENT_URL",
   "A2A_DEFAULT_AGENT_BEARER_TOKEN",
+  "A2A_ORCHESTRATOR_MODEL",
 ];
 
 const snapshotEnv = () => Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
@@ -59,5 +64,23 @@ describe("env", () => {
     process.env.A2A_COOKIE_SECRET = "12345678901234567890123456789012";
 
     expect(requireCookieSecret()).toBe("12345678901234567890123456789012");
+  });
+
+  it("returns the default orchestration model and execution limits", () => {
+    delete process.env.A2A_ORCHESTRATOR_MODEL;
+
+    expect(getOrchestratorConfig()).toEqual({
+      model: "openai/gpt-5-mini",
+      remoteTimeoutMs: 120_000,
+      turnTimeoutMs: 240_000,
+      maxSteps: 6,
+      maxDelegations: 3,
+    });
+  });
+
+  it("reads the orchestration model from the environment", () => {
+    process.env.A2A_ORCHESTRATOR_MODEL = "anthropic/claude-sonnet-4.6";
+
+    expect(getOrchestratorConfig().model).toBe("anthropic/claude-sonnet-4.6");
   });
 });

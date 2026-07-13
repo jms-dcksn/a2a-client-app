@@ -44,3 +44,13 @@ export function requireCookieSecret(): string {
   }
   return secret;
 }
+
+export function getOrchestratorConfig() {
+  return {
+    model: process.env.A2A_ORCHESTRATOR_MODEL || "openai/gpt-5-mini",
+    remoteTimeoutMs: 120_000 as const,
+    turnTimeoutMs: 240_000 as const,
+    maxSteps: 6 as const,
+    maxDelegations: 3 as const,
+  };
+}
