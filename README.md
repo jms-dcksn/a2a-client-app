@@ -3,6 +3,10 @@
 Minimal Next.js client for configuring A2A agent connections and chatting through
 a server-side proxy.
 
+See [WALKTHROUGH.md](WALKTHROUGH.md) for a visual, code-level explanation of
+Agent Card discovery, A2A message transports, task events, and the complete chat
+lifecycle.
+
 ## Run Locally
 
 ```bash
