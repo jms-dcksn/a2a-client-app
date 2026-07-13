@@ -1,0 +1,163 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentUIMessage } from "@/lib/agent/types";
+import { AgentChatPane } from "./AgentChatPane";
+
+const mocks = vi.hoisted(() => ({
+  useChat: vi.fn(),
+  sendMessage: vi.fn(),
+  regenerate: vi.fn(),
+  stop: vi.fn(),
+  clearError: vi.fn(),
+}));
+
+vi.mock("@ai-sdk/react", () => ({
+  useChat: mocks.useChat,
+}));
+
+const connection = {
+  id: "conn-1",
+  name: "Research Agent",
+  baseUrl: "https://agent.example.com",
+  authMode: "none" as const,
+  hasToken: false,
+  createdAt: "2026-07-13T00:00:00.000Z",
+  updatedAt: "2026-07-13T00:00:00.000Z",
+  discoveryStatus: "available" as const,
+};
+
+function renderPane(overrides: Record<string, unknown> = {}) {
+  return render(
+    <AgentChatPane
+      connections={[connection]}
+      eligibleCount={1}
+      initialMessages={[]}
+      onEditConnection={vi.fn()}
+      onMessagesChange={vi.fn()}
+      remoteContexts={{ "conn-1": "context-1" }}
+      sessionId="agent-session-1"
+      {...overrides}
+    />,
+  );
+}
+
+describe("AgentChatPane", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.sendMessage.mockResolvedValue(undefined);
+    mocks.regenerate.mockResolvedValue(undefined);
+    mocks.stop.mockResolvedValue(undefined);
+    mocks.useChat.mockReturnValue({
+      messages: [],
+      status: "ready",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+  });
+
+  it("sends trimmed text with session, connections, and remote contexts", async () => {
+    const user = userEvent.setup();
+    renderPane();
+
+    await user.type(screen.getByPlaceholderText("Message the front-end agent"), "  Research this  ");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(mocks.sendMessage).toHaveBeenCalledWith(
+      { text: "Research this" },
+      {
+        body: {
+          sessionId: "agent-session-1",
+          connections: [connection],
+          remoteContexts: { "conn-1": "context-1" },
+        },
+      },
+    );
+  });
+
+  it("renders streamed text and delegation data parts", () => {
+    const messages: AgentUIMessage[] = [
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [
+          {
+            type: "data-delegation",
+            id: "call-1",
+            data: {
+              delegationId: "call-1",
+              connectionId: "conn-1",
+              agentName: "Research Agent",
+              state: "working",
+              detail: "Searching",
+              protocol: "streaming",
+            },
+          },
+          { type: "text", text: "I am reviewing the results." },
+        ],
+      },
+    ];
+    mocks.useChat.mockReturnValue({
+      messages,
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane();
+
+    expect(screen.getByText("Research Agent")).toBeInTheDocument();
+    expect(screen.getByText("Working")).toBeInTheDocument();
+    expect(screen.getByText("I am reviewing the results.")).toBeInTheDocument();
+  });
+
+  it("shows Stop while active and propagates cancellation", async () => {
+    const user = userEvent.setup();
+    mocks.useChat.mockReturnValue({
+      messages: [],
+      status: "submitted",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    renderPane();
+
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+
+    expect(mocks.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers retry after an agent stream error", async () => {
+    const user = userEvent.setup();
+    mocks.useChat.mockReturnValue({
+      messages: [],
+      status: "error",
+      error: new Error("Gateway unavailable"),
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    renderPane();
+
+    expect(screen.getByText("Gateway unavailable")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(mocks.clearError).toHaveBeenCalledTimes(1);
+    expect(mocks.regenerate).toHaveBeenCalledWith({
+      body: {
+        sessionId: "agent-session-1",
+        connections: [connection],
+        remoteContexts: { "conn-1": "context-1" },
+      },
+    });
+  });
+});

@@ -1,14 +1,18 @@
 "use client";
 
 import { FileJson2, MessageSquarePlus, Plus, Settings, Trash2 } from "lucide-react";
-import type { ConnectionMetadata, Session } from "@/lib/types";
+import type { AgentSession, ChatMode, ConnectionMetadata, Session } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
 interface SidebarProps {
   connections: ConnectionMetadata[];
   sessions: Session[];
+  agentSessions: AgentSession[];
+  mode: ChatMode;
+  eligibleAgentCount: number;
   selectedConnectionId?: string;
   selectedSessionId?: string;
+  selectedAgentSessionId?: string;
   onSelectConnection: (connectionId: string) => void;
   onSelectSession: (sessionId: string) => void;
   onNewConnection: () => void;
@@ -16,6 +20,9 @@ interface SidebarProps {
   onEditConnection: (connection: ConnectionMetadata) => void;
   onDeleteConnection: (connectionId: string) => void;
   onNewSession: () => void;
+  onModeChange: (mode: ChatMode) => void;
+  onNewAgentSession: () => void;
+  onSelectAgentSession: (sessionId: string) => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -30,6 +37,33 @@ export function Sidebar(props: SidebarProps) {
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">Add connection</span>
         </button>
+      </div>
+      <div className="border-b border-slate-200 p-3">
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2">
+          <div>
+            <div className="text-sm font-medium text-slate-950">Front-end agent</div>
+            <div className="text-xs text-slate-500">
+              {props.eligibleAgentCount} remote {props.eligibleAgentCount === 1 ? "agent" : "agents"} eligible
+            </div>
+          </div>
+          <button
+            aria-checked={props.mode === "agent"}
+            aria-label="Agent mode"
+            className={`relative h-6 w-11 rounded-full transition-colors ${
+              props.mode === "agent" ? "bg-violet-600" : "bg-slate-300"
+            }`}
+            onClick={() => props.onModeChange(props.mode === "agent" ? "direct" : "agent")}
+            role="switch"
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${
+                props.mode === "agent" ? "left-6" : "left-1"
+              }`}
+            />
+          </button>
+        </div>
       </div>
       <div className="space-y-2 p-3">
         {props.connections.map((connection) => {
@@ -111,14 +145,31 @@ export function Sidebar(props: SidebarProps) {
         })}
       </div>
       <div className="flex items-center justify-between border-y border-slate-200 px-4 py-2">
-        <span className="text-xs font-medium uppercase text-slate-500">Sessions</span>
-        <button className="rounded-md p-2 hover:bg-slate-100" onClick={props.onNewSession} type="button">
+        <span className="text-xs font-medium uppercase text-slate-500">
+          {props.mode === "agent" ? "Agent chats" : "Sessions"}
+        </span>
+        <button
+          className="rounded-md p-2 hover:bg-slate-100"
+          onClick={props.mode === "agent" ? props.onNewAgentSession : props.onNewSession}
+          type="button"
+        >
           <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only">New session</span>
+          <span className="sr-only">{props.mode === "agent" ? "New agent chat" : "New session"}</span>
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {props.sessions.map((session) => (
+        {props.mode === "agent" ? props.agentSessions.map((session) => (
+          <button
+            className={`mb-2 block w-full truncate rounded-md px-3 py-2 text-left text-sm ${
+              props.selectedAgentSessionId === session.id ? "bg-violet-700 text-white" : "hover:bg-slate-100"
+            }`}
+            key={session.id}
+            onClick={() => props.onSelectAgentSession(session.id)}
+            type="button"
+          >
+            {session.title}
+          </button>
+        )) : props.sessions.map((session) => (
           <button
             className={`mb-2 block w-full truncate rounded-md px-3 py-2 text-left text-sm ${
               props.selectedSessionId === session.id ? "bg-slate-950 text-white" : "hover:bg-slate-100"

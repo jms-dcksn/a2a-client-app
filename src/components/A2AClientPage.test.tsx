@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage, ClientState, ConnectionMetadata, Session } from "@/lib/types";
+import type { AgentUIMessage } from "@/lib/agent/types";
+import type { AgentSession, ChatMessage, ClientState, ConnectionMetadata, Session } from "@/lib/types";
 import { A2AClientPage } from "./A2AClientPage";
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +20,20 @@ let currentClient: ReturnType<typeof createClient>;
 
 vi.mock("@/hooks/useA2AClient", () => ({
   useA2AClient: () => currentClient,
+}));
+
+vi.mock("./AgentChatPane", () => ({
+  AgentChatPane: ({
+    eligibleCount,
+    sessionId,
+  }: {
+    eligibleCount: number;
+    sessionId: string;
+  }) => (
+    <div>
+      Front-end agent chat {sessionId}; eligible: {eligibleCount}
+    </div>
+  ),
 }));
 
 function createConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
@@ -45,7 +60,7 @@ function createSession(overrides: Partial<Session> = {}): Session {
   };
 }
 
-function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) {
+function createBaseClient() {
   const connections = [
     createConnection(),
     createConnection({
@@ -78,7 +93,9 @@ function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) 
   return {
     state,
     isReady: true,
-    error: undefined,
+    error: undefined as
+      | { message: string; code: string; connectionId?: string }
+      | undefined,
     selectedConnection: connections[0],
     selectedSession: sessions[0],
     visibleSessions: sessions.filter((session) => session.connectionId === "conn-1"),
@@ -91,8 +108,11 @@ function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) 
     createSession: mocks.createSession,
     sendMessage: mocks.sendMessage,
     testConnection: mocks.testConnection,
-    ...overrides,
   };
+}
+
+function createClient(overrides: Partial<ReturnType<typeof createBaseClient>> = {}) {
+  return { ...createBaseClient(), ...overrides };
 }
 
 describe("A2AClientPage", () => {
@@ -107,6 +127,66 @@ describe("A2AClientPage", () => {
     expect(screen.getByText("A2A Client")).toBeInTheDocument();
     expect(screen.getAllByText("UiPath Web Search Agent").length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText("Message the selected agent")).toBeInTheDocument();
+  });
+
+  it("toggles into agent mode and creates an agent chat", async () => {
+    const user = userEvent.setup();
+    render(<A2AClientPage />);
+
+    await user.click(screen.getByRole("switch", { name: "Agent mode" }));
+
+    expect(mocks.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "agent-session.created",
+        session: expect.objectContaining({ title: "New agent chat" }),
+      }),
+    );
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      type: "chat-mode.changed",
+      mode: "agent",
+    });
+  });
+
+  it("renders a persistent agent chat and counts only discovered connections", () => {
+    const agentSession: AgentSession = {
+      id: "agent-session-1",
+      title: "Coordinated research",
+      createdAt: "2026-07-13T00:00:00.000Z",
+      updatedAt: "2026-07-13T00:00:00.000Z",
+    };
+    const base = createBaseClient();
+    const available = createConnection({
+      discoveryStatus: "available",
+      agentCard: {
+        name: "Research Agent",
+        skills: [{ id: "research", name: "Research" }],
+        capabilities: { streaming: true },
+      },
+    });
+    const failed = createConnection({
+      id: "conn-2",
+      discoveryStatus: "failed",
+      agentCard: undefined,
+    });
+    currentClient = createClient({
+      ...base,
+      state: {
+        connections: [available, failed],
+        sessions: base.state.sessions,
+        messages: base.state.messages,
+        chatMode: "agent",
+        agentSessions: [agentSession],
+        selectedAgentSessionId: agentSession.id,
+        agentMessages: { [agentSession.id]: [] as AgentUIMessage[] },
+      },
+    });
+
+    render(<A2AClientPage />);
+
+    expect(screen.getByText("Agent chats")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Coordinated research" })).toBeInTheDocument();
+    expect(screen.getByText(/Front-end agent chat agent-session-1; eligible: 1/)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Message the selected agent")).not.toBeInTheDocument();
   });
 
   it("dispatches connection and session selection and creates a new session for the selected connection", async () => {
