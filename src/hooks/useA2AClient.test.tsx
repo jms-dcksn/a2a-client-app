@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ClientState, ConnectionMetadata } from "@/lib/types";
+import { ApiClientError } from "@/lib/client/api";
 
 const mocks = vi.hoisted(() => ({
   deleteConnection: vi.fn(),
@@ -13,6 +14,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/client/api", () => ({
+  ApiClientError: class ApiClientError extends Error {
+    constructor(
+      public readonly code: string,
+      message: string,
+      public readonly status: number,
+    ) {
+      super(message);
+      this.name = "ApiClientError";
+    }
+  },
   deleteConnection: mocks.deleteConnection,
   fetchAgentCard: mocks.fetchAgentCard,
   fetchAppConfig: mocks.fetchAppConfig,
@@ -140,7 +151,9 @@ describe("useA2AClient", () => {
       await result.current.sendMessage("hello without a connection");
     });
 
-    expect(result.current.error).toBe("Select an agent connection first");
+    expect(result.current.error).toEqual({
+      message: "Select an agent connection first",
+    });
 
     act(() => {
       result.current.dispatch({ type: "connection.saved", connection });
@@ -173,7 +186,9 @@ describe("useA2AClient", () => {
       connections: [connection],
       selectedConnectionId: connection.id,
     });
-    mocks.sendChatMessage.mockRejectedValue(new Error("A2A request failed"));
+    mocks.sendChatMessage.mockRejectedValue(
+      new ApiClientError("MISSING_TOKEN", "A2A request failed", 401),
+    );
 
     const { useA2AClient } = await import("./useA2AClient");
     const { result } = renderHook(() => useA2AClient());
@@ -191,6 +206,7 @@ describe("useA2AClient", () => {
       status: "failed",
       content: "A2A request failed",
       error: "A2A request failed",
+      errorCode: "MISSING_TOKEN",
     });
   });
 
@@ -273,5 +289,136 @@ describe("useA2AClient", () => {
     });
 
     expect(mocks.sendChatMessage.mock.calls[0][0].contextId).toBeUndefined();
+  });
+
+  it("surfaces save failures and rethrows them to the modal", async () => {
+    mocks.saveConnection.mockRejectedValueOnce(new Error("Save failed"));
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await expect(
+        result.current.saveConnectionAndDiscover({
+          name: "Agent",
+          baseUrl: "https://agent.example.com",
+          authMode: "none",
+        }),
+      ).rejects.toThrow("Save failed");
+    });
+    expect(result.current.error).toMatchObject({ message: "Save failed" });
+  });
+
+  it("marks discovery failed and exposes refresh errors", async () => {
+    const connection = createConnection({ discoveryStatus: "available" });
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      selectedConnectionId: connection.id,
+    });
+    mocks.fetchAgentCard.mockRejectedValueOnce(new Error("Discovery failed"));
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.refreshAgentCard(connection);
+    });
+
+    expect(result.current.error).toMatchObject({
+      message: "Discovery failed",
+      connectionId: "conn-1",
+    });
+    expect(result.current.state.connections[0].discoveryStatus).toBe("failed");
+  });
+
+  it("keeps a connection when delete fails and exposes the error", async () => {
+    const connection = createConnection();
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      selectedConnectionId: connection.id,
+    });
+    mocks.deleteConnection.mockRejectedValueOnce(new Error("Delete failed"));
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.removeConnection(connection.id);
+    });
+
+    expect(result.current.state.connections).toContainEqual(connection);
+    expect(result.current.error).toMatchObject({
+      message: "Delete failed",
+      connectionId: connection.id,
+    });
+  });
+
+  it("retries a failed assistant response without duplicating the user message", async () => {
+    const connection = createConnection();
+    const session = {
+      id: "session-1",
+      connectionId: connection.id,
+      title: "Retry chat",
+      createdAt: "2026-07-09T00:00:00.000Z",
+      updatedAt: "2026-07-09T00:01:00.000Z",
+    };
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      sessions: [session],
+      messages: [
+        {
+          id: "user-1",
+          sessionId: session.id,
+          role: "user",
+          content: "Try this",
+          status: "sent",
+          createdAt: "2026-07-09T00:00:00.000Z",
+        },
+        {
+          id: "assistant-failed",
+          sessionId: session.id,
+          role: "assistant",
+          content: "Request failed",
+          status: "failed",
+          createdAt: "2026-07-09T00:01:00.000Z",
+          error: "Request failed",
+        },
+      ],
+      selectedConnectionId: connection.id,
+      selectedSessionId: session.id,
+    });
+    mocks.sendChatMessage.mockResolvedValueOnce({
+      id: "assistant-server",
+      sessionId: session.id,
+      role: "assistant",
+      content: "Retry succeeded",
+      status: "sent",
+      createdAt: "2026-07-09T00:02:00.000Z",
+    } satisfies ChatMessage);
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.retryMessage("assistant-failed");
+    });
+
+    expect(mocks.sendChatMessage).toHaveBeenCalledTimes(1);
+    expect(
+      result.current.visibleMessages.filter((message) => message.role === "user"),
+    ).toHaveLength(1);
+    expect(
+      result.current.visibleMessages.find((message) => message.id === "assistant-failed"),
+    ).toMatchObject({
+      status: "sent",
+      content: "Retry succeeded",
+    });
   });
 });

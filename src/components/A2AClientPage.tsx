@@ -29,6 +29,12 @@ export function A2AClientPage() {
     }
   }
 
+  const errorConnection = client.error?.connectionId
+    ? client.state.connections.find(
+        (connection) => connection.id === client.error?.connectionId,
+      )
+    : undefined;
+
   return (
     <main className="flex min-h-screen flex-col bg-slate-50 text-slate-950 md:h-screen md:flex-row">
       <Sidebar
@@ -55,13 +61,29 @@ export function A2AClientPage() {
           }}
         />
         {client.error ? (
-          <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900">
-            {client.error}
+          <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900">
+            <span>{client.error.message}</span>
+            {errorConnection ? (
+              <button
+                aria-label="Edit affected connection"
+                className="rounded-md border border-amber-300 px-2 py-1 text-xs font-medium"
+                onClick={() => openEditConnection(errorConnection)}
+                type="button"
+              >
+                Edit connection
+              </button>
+            ) : null}
           </div>
         ) : null}
         <ChatPane
           disabled={!client.selectedConnection}
           messages={client.visibleMessages}
+          onEditConnection={() => {
+            if (client.selectedConnection) {
+              openEditConnection(client.selectedConnection);
+            }
+          }}
+          onRetry={client.retryMessage}
           onSend={client.sendMessage}
         />
       </div>

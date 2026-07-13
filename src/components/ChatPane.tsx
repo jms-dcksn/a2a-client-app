@@ -8,9 +8,17 @@ interface ChatPaneProps {
   messages: ChatMessage[];
   disabled: boolean;
   onSend: (message: string) => Promise<void>;
+  onRetry: (messageId: string) => Promise<void>;
+  onEditConnection: () => void;
 }
 
-export function ChatPane({ messages, disabled, onSend }: ChatPaneProps) {
+export function ChatPane({
+  messages,
+  disabled,
+  onSend,
+  onRetry,
+  onEditConnection,
+}: ChatPaneProps) {
   const [draft, setDraft] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -44,7 +52,30 @@ export function ChatPane({ messages, disabled, onSend }: ChatPaneProps) {
                       : "border-slate-200 bg-white text-slate-900"
                 }`}
               >
-                {message.status === "pending" ? "Waiting for agent..." : message.content}
+                <div>
+                  {message.status === "pending" ? "Waiting for agent..." : message.content}
+                </div>
+                {message.role === "assistant" && message.status === "failed" ? (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      className="rounded-md border border-rose-300 px-2 py-1 text-xs font-medium"
+                      onClick={() => void onRetry(message.id)}
+                      type="button"
+                    >
+                      Retry
+                    </button>
+                    {message.errorCode === "MISSING_TOKEN" ||
+                    message.errorCode === "UNAUTHORIZED" ? (
+                      <button
+                        className="rounded-md border border-rose-300 px-2 py-1 text-xs font-medium"
+                        onClick={onEditConnection}
+                        type="button"
+                      >
+                        Edit connection
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             </div>
           ))

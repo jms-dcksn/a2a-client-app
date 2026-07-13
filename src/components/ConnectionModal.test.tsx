@@ -88,4 +88,20 @@ describe("ConnectionModal", () => {
       bearerToken: "fresh-token",
     });
   });
+
+  it("keeps the modal open and renders an inline save failure", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSave = vi.fn().mockRejectedValue(new Error("Save failed"));
+
+    render(
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
+    expect(screen.getByRole("heading", { name: "Agent connection" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

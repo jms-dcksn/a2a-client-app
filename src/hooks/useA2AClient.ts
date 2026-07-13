@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
+  ApiClientError,
   deleteConnection,
   fetchAgentCard,
   fetchAppConfig,
@@ -33,9 +34,42 @@ function findLatestContextId(
     .at(-1)?.a2aContextId;
 }
 
+function findRetryUserMessage(
+  messages: ChatMessage[],
+  failedMessageId: string,
+): ChatMessage | undefined {
+  const failedIndex = messages.findIndex((message) => message.id === failedMessageId);
+  if (failedIndex < 0) {
+    return undefined;
+  }
+
+  const failed = messages[failedIndex];
+  return messages
+    .slice(0, failedIndex)
+    .reverse()
+    .find(
+      (message) =>
+        message.sessionId === failed.sessionId && message.role === "user",
+    );
+}
+
+export interface ClientPageError {
+  code?: string;
+  message: string;
+  connectionId?: string;
+}
+
+function toPageError(cause: unknown, connectionId?: string): ClientPageError {
+  return {
+    code: cause instanceof ApiClientError ? cause.code : undefined,
+    message: cause instanceof Error ? cause.message : "Request failed",
+    connectionId,
+  };
+}
+
 export function useA2AClient() {
   const [state, dispatch] = useReducer(clientReducer, INITIAL_STATE);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<ClientPageError | undefined>();
   const [isReady, markReady] = useReducer(() => true, false);
   const hasSkippedInitialSaveRef = useRef(false);
 
@@ -54,9 +88,10 @@ export function useA2AClient() {
       } catch (cause) {
         if (!cancelled) {
           dispatch({ type: "state.loaded", state: loadClientState(window.localStorage) });
-          setError(
-            cause instanceof Error ? cause.message : "Could not load app configuration",
-          );
+          setError({
+            message:
+              cause instanceof Error ? cause.message : "Could not load app configuration",
+          });
         }
       } finally {
         if (!cancelled) {
@@ -101,36 +136,64 @@ export function useA2AClient() {
 
   async function saveConnectionAndDiscover(input: ConnectionInput): Promise<void> {
     setError(undefined);
-    const connection = await saveConnection(input);
+
+    let connection: ConnectionMetadata;
+    try {
+      connection = await saveConnection(input);
+    } catch (cause) {
+      setError(toPageError(cause, input.id));
+      throw cause;
+    }
+
     dispatch({ type: "connection.saved", connection });
     try {
+      const checkedAt = new Date().toISOString();
       const agentCard = await fetchAgentCard(connection);
       dispatch({
         type: "agent-card.saved",
         connectionId: connection.id,
         agentCard,
-        checkedAt: new Date().toISOString(),
+        checkedAt,
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not read agent card");
+      dispatch({
+        type: "agent-card.failed",
+        connectionId: connection.id,
+        checkedAt: new Date().toISOString(),
+      });
+      setError(toPageError(cause, connection.id));
     }
   }
 
   async function removeConnection(connectionId: string): Promise<void> {
     setError(undefined);
-    await deleteConnection(connectionId);
-    dispatch({ type: "connection.deleted", connectionId });
+    try {
+      await deleteConnection(connectionId);
+      dispatch({ type: "connection.deleted", connectionId });
+    } catch (cause) {
+      setError(toPageError(cause, connectionId));
+    }
   }
 
   async function refreshAgentCard(connection: ConnectionMetadata): Promise<void> {
     setError(undefined);
-    const agentCard = await fetchAgentCard(connection);
-    dispatch({
-      type: "agent-card.saved",
-      connectionId: connection.id,
-      agentCard,
-      checkedAt: new Date().toISOString(),
-    });
+    try {
+      const checkedAt = new Date().toISOString();
+      const agentCard = await fetchAgentCard(connection);
+      dispatch({
+        type: "agent-card.saved",
+        connectionId: connection.id,
+        agentCard,
+        checkedAt,
+      });
+    } catch (cause) {
+      dispatch({
+        type: "agent-card.failed",
+        connectionId: connection.id,
+        checkedAt: new Date().toISOString(),
+      });
+      setError(toPageError(cause, connection.id));
+    }
   }
 
   function createSession(connectionId: string, firstMessage = "New chat"): Session {
@@ -150,7 +213,7 @@ export function useA2AClient() {
     setError(undefined);
 
     if (!selectedConnection) {
-      setError("Select an agent connection first");
+      setError({ message: "Select an agent connection first" });
       return;
     }
 
@@ -187,13 +250,72 @@ export function useA2AClient() {
       dispatch({ type: "message.updated", message: { ...assistant, id: pendingAssistant.id } });
       setError(undefined);
     } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "A2A request failed";
       const failed: ChatMessage = {
         ...pendingAssistant,
         status: "failed",
-        content: cause instanceof Error ? cause.message : "A2A request failed",
-        error: cause instanceof Error ? cause.message : "A2A request failed",
+        content: message,
+        error: message,
+        errorCode: cause instanceof ApiClientError ? cause.code : undefined,
       };
       dispatch({ type: "message.updated", message: failed });
+    }
+  }
+
+  async function retryMessage(failedMessageId: string): Promise<void> {
+    setError(undefined);
+    const failedIndex = state.messages.findIndex(
+      (message) => message.id === failedMessageId && message.status === "failed",
+    );
+    const failed = state.messages[failedIndex];
+    const userMessage = findRetryUserMessage(state.messages, failedMessageId);
+    const session = state.sessions.find((item) => item.id === failed?.sessionId);
+    const connection = state.connections.find(
+      (item) => item.id === session?.connectionId,
+    );
+
+    if (!failed || !userMessage || !session || !connection) {
+      setError({ message: "Could not retry this message" });
+      return;
+    }
+
+    dispatch({
+      type: "message.updated",
+      message: {
+        ...failed,
+        content: "",
+        status: "pending",
+        error: undefined,
+        errorCode: undefined,
+      },
+    });
+
+    try {
+      const assistant = await sendChatMessage({
+        connection,
+        sessionId: session.id,
+        message: userMessage.content,
+        contextId: findLatestContextId(
+          state.messages.slice(0, failedIndex),
+          session.id,
+        ),
+      });
+      dispatch({
+        type: "message.updated",
+        message: { ...assistant, id: failed.id },
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "A2A request failed";
+      dispatch({
+        type: "message.updated",
+        message: {
+          ...failed,
+          content: message,
+          status: "failed",
+          error: message,
+          errorCode: cause instanceof ApiClientError ? cause.code : undefined,
+        },
+      });
     }
   }
 
@@ -211,5 +333,6 @@ export function useA2AClient() {
     refreshAgentCard,
     createSession,
     sendMessage,
+    retryMessage,
   };
 }

@@ -19,6 +19,7 @@ export function ConnectionModal({
 }: ConnectionModalProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isSaving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | undefined>();
 
   useEffect(() => {
     if (!open || !formRef.current) {
@@ -43,6 +44,7 @@ export function ConnectionModal({
     nameInput.value = connection?.name ?? "";
     baseUrlInput.value = connection?.baseUrl ?? "";
     bearerTokenInput.value = "";
+    setSubmitError(undefined);
   }, [connection, open]);
 
   if (!open) {
@@ -52,6 +54,7 @@ export function ConnectionModal({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
+    setSubmitError(undefined);
 
     try {
       const formData = new FormData(event.currentTarget);
@@ -67,6 +70,10 @@ export function ConnectionModal({
         bearerToken: bearerToken.trim() || undefined,
       });
       onClose();
+    } catch (cause) {
+      setSubmitError(
+        cause instanceof Error ? cause.message : "Could not save connection",
+      );
     } finally {
       setSaving(false);
     }
@@ -113,6 +120,11 @@ export function ConnectionModal({
               type="password"
             />
           </label>
+          {submitError ? (
+            <p className="text-sm text-rose-700" role="alert">
+              {submitError}
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2 pt-2">
             <button
               className="rounded-md border border-slate-300 px-3 py-2 text-sm"

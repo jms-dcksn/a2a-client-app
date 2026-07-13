@@ -53,6 +53,7 @@ export interface ChatMessage {
   a2aTaskId?: string;
   a2aContextId?: string;
   error?: string;
+  errorCode?: string;
 }
 
 export interface ClientState {

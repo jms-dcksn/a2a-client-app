@@ -158,6 +158,7 @@ function sanitizeMessage(value: unknown): ChatMessage | undefined {
     a2aTaskId: readString(record, "a2aTaskId"),
     a2aContextId: readString(record, "a2aContextId"),
     error: readString(record, "error"),
+    errorCode: readString(record, "errorCode"),
   };
 }
 

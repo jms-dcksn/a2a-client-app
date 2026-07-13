@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   refreshAgentCard: vi.fn(),
   removeConnection: vi.fn(),
+  retryMessage: vi.fn(),
   saveConnectionAndDiscover: vi.fn(),
   sendMessage: vi.fn(),
 }));
@@ -85,6 +86,7 @@ function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) 
     saveConnectionAndDiscover: mocks.saveConnectionAndDiscover,
     removeConnection: mocks.removeConnection,
     refreshAgentCard: mocks.refreshAgentCard,
+    retryMessage: mocks.retryMessage,
     createSession: mocks.createSession,
     sendMessage: mocks.sendMessage,
     ...overrides,
@@ -186,5 +188,24 @@ describe("A2AClientPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(mocks.sendMessage).toHaveBeenCalledWith("Hello agent");
+  });
+
+  it("renders a page recovery error and opens the affected connection for editing", async () => {
+    const user = userEvent.setup();
+    currentClient = createClient({
+      error: {
+        message: "This agent requires a bearer token",
+        code: "MISSING_TOKEN",
+        connectionId: "conn-1",
+      },
+    });
+
+    render(<A2AClientPage />);
+
+    expect(screen.getByText("This agent requires a bearer token")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Edit affected connection" }),
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("UiPath Web Search Agent");
   });
 });

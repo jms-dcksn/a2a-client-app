@@ -849,7 +849,7 @@ git commit -m "fix: expose actionable client errors"
 - Consumes: `ApiClientError`, discovery failure action, and existing failed assistant messages.
 - Produces: `ChatMessage.errorCode`, `ClientPageError`, and `retryMessage(failedMessageId)`.
 
-- [ ] **Step 1: Write failing hook tests for operation errors**
+- [x] **Step 1: Write failing hook tests for operation errors**
 
 Add tests that reject `saveConnection`, `fetchAgentCard`, and `deleteConnection`.
 Assert that:
@@ -872,7 +872,7 @@ expect(result.current.state.connections[0].discoveryStatus).toBe("failed");
 For delete failure, assert the connection remains in state and the error is
 visible.
 
-- [ ] **Step 2: Write a failing retry test without duplicate user messages**
+- [x] **Step 2: Write a failing retry test without duplicate user messages**
 
 Load one session with a user message and failed assistant message. Resolve the
 retry API call with a successful assistant response. Assert:
@@ -890,7 +890,7 @@ expect(result.current.visibleMessages.find((message) => message.id === "assistan
 });
 ```
 
-- [ ] **Step 3: Write failing modal and chat recovery component tests**
+- [x] **Step 3: Write failing modal and chat recovery component tests**
 
 In `ConnectionModal.test.tsx`, reject `onSave`, click Save, and assert the modal
 stays open with `Save failed` visible.
@@ -899,7 +899,7 @@ Create `ChatPane.test.tsx` with a failed assistant message. Assert Retry calls
 `onRetry(message.id)`. Add a `MISSING_TOKEN` case and assert Edit connection
 calls `onEditConnection`.
 
-- [ ] **Step 4: Run focused tests and verify they fail**
+- [x] **Step 4: Run focused tests and verify they fail**
 
 ```bash
 npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.tsx src/components/ChatPane.test.tsx src/components/A2AClientPage.test.tsx
@@ -907,7 +907,7 @@ npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.
 
 Expected: FAIL because structured page errors and recovery actions are absent.
 
-- [ ] **Step 5: Persist an error code on failed messages**
+- [x] **Step 5: Persist an error code on failed messages**
 
 Extend `ChatMessage` in `src/lib/types.ts`:
 
@@ -921,7 +921,7 @@ Add to `sanitizeMessage` in `src/lib/local-store.ts`:
 errorCode: readString(record, "errorCode"),
 ```
 
-- [ ] **Step 6: Add page-error and API-error helpers to the hook**
+- [x] **Step 6: Add page-error and API-error helpers to the hook**
 
 Add:
 
@@ -1021,7 +1021,7 @@ dispatch({
 });
 ```
 
-- [ ] **Step 7: Preserve structured chat failure details**
+- [x] **Step 7: Preserve structured chat failure details**
 
 In the send catch, derive the API code:
 
@@ -1036,7 +1036,7 @@ const failed: ChatMessage = {
 };
 ```
 
-- [ ] **Step 8: Implement retry against the existing message pair**
+- [x] **Step 8: Implement retry against the existing message pair**
 
 Add a helper that finds the nearest prior user message in the same session:
 
@@ -1122,7 +1122,7 @@ async function retryMessage(failedMessageId: string): Promise<void> {
 }
 ```
 
-- [ ] **Step 9: Keep save errors inside the connection modal**
+- [x] **Step 9: Keep save errors inside the connection modal**
 
 Add `submitError` state. Clear it when the modal opens or submission begins.
 Catch save failure before `finally`:
@@ -1140,7 +1140,7 @@ try {
 
 Render the message with `role="alert"` above the buttons.
 
-- [ ] **Step 10: Add retry and edit actions to failed chat messages**
+- [x] **Step 10: Add retry and edit actions to failed chat messages**
 
 Extend `ChatPaneProps`:
 
@@ -1166,14 +1166,14 @@ For failed assistant messages, render:
 
 Use the existing restrained button styling and accessible text.
 
-- [ ] **Step 11: Wire page recovery**
+- [x] **Step 11: Wire page recovery**
 
 In `A2AClientPage`, render `client.error.message`. When
 `client.error.connectionId` resolves to a connection, show an Edit connection
 button that opens the modal for it. Pass `client.retryMessage` and an edit
 callback into `ChatPane`.
 
-- [ ] **Step 12: Run focused and full tests**
+- [x] **Step 12: Run focused and full tests**
 
 ```bash
 npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.tsx src/components/ChatPane.test.tsx src/components/A2AClientPage.test.tsx
@@ -1182,7 +1182,7 @@ npm test
 
 Expected: all tests PASS; retry does not duplicate a user message.
 
-- [ ] **Step 13: Commit recovery behavior**
+- [x] **Step 13: Commit recovery behavior**
 
 ```bash
 git add src/lib/types.ts src/lib/local-store.ts src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.tsx src/components/ConnectionModal.test.tsx src/components/ChatPane.tsx src/components/ChatPane.test.tsx src/components/A2AClientPage.tsx src/components/A2AClientPage.test.tsx
