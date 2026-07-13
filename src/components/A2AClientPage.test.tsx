@@ -242,4 +242,28 @@ describe("A2AClientPage", () => {
     expect(screen.getByText("Discovery failed")).toBeInTheDocument();
     expect(screen.getAllByText(/Last checked/).length).toBeGreaterThan(0);
   });
+
+  it("consumes refresh failures while keeping the client UI stable", async () => {
+    const user = userEvent.setup();
+    let rejectRefresh!: (reason: Error) => void;
+    const refreshPromise = new Promise((_, reject) => {
+      rejectRefresh = reject;
+    });
+    const catchSpy = vi.spyOn(refreshPromise, "catch");
+    mocks.refreshAgentCard.mockReturnValueOnce(refreshPromise);
+
+    render(<A2AClientPage />);
+
+    await user.click(screen.getByRole("button", { name: "Refresh agent card" }));
+
+    expect(mocks.refreshAgentCard).toHaveBeenCalledWith(currentClient.selectedConnection);
+    expect(catchSpy).toHaveBeenCalledTimes(1);
+
+    const consumedRefresh = catchSpy.mock.results[0].value;
+    rejectRefresh(new Error("Discovery failed"));
+    await expect(consumedRefresh).resolves.toBeUndefined();
+
+    expect(screen.getByText("A2A Client")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Message the selected agent")).toBeInTheDocument();
+  });
 });

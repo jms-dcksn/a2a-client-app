@@ -56,7 +56,7 @@ export function A2AClientPage() {
           connection={client.selectedConnection}
           onRefresh={() => {
             if (client.selectedConnection) {
-              void client.refreshAgentCard(client.selectedConnection);
+              void client.refreshAgentCard(client.selectedConnection).catch(() => undefined);
             }
           }}
         />
