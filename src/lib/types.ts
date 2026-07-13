@@ -22,6 +22,13 @@ export interface AgentCardSummary {
   httpJsonUrl?: string;
 }
 
+export type RawAgentCard = Record<string, unknown>;
+
+export interface AgentCardDiscoveryResult {
+  agentCard: AgentCardSummary;
+  rawAgentCard: RawAgentCard;
+}
+
 export interface ConnectionMetadata {
   id: string;
   name: string;
@@ -31,6 +38,7 @@ export interface ConnectionMetadata {
   createdAt: string;
   updatedAt: string;
   agentCard?: AgentCardSummary;
+  rawAgentCard?: RawAgentCard;
   discoveryStatus?: DiscoveryStatus;
   lastCheckedAt?: string;
 }

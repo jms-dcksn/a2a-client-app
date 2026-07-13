@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   ClientState,
   ConnectionMetadata,
+  RawAgentCard,
   Session,
 } from "@/lib/types";
 
@@ -15,6 +16,7 @@ export type ClientAction =
       type: "agent-card.saved";
       connectionId: string;
       agentCard: AgentCardSummary;
+      rawAgentCard: RawAgentCard;
       checkedAt: string;
     }
   | { type: "agent-card.failed"; connectionId: string; checkedAt: string }
@@ -83,6 +85,7 @@ export function clientReducer(state: ClientState, action: ClientAction): ClientS
             ? {
                 ...connection,
                 agentCard: action.agentCard,
+                rawAgentCard: action.rawAgentCard,
                 discoveryStatus: "available",
                 lastCheckedAt: action.checkedAt,
                 updatedAt: action.checkedAt,

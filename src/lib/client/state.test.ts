@@ -101,10 +101,12 @@ describe("client state", () => {
       type: "agent-card.saved",
       connectionId: "agent-1",
       agentCard: { name: "Agent", skills: [] },
+      rawAgentCard: { name: "Agent", capabilities: { streaming: false } },
       checkedAt: "2026-07-10T12:00:00.000Z",
     });
 
     expect(discovered.connections[0]).toMatchObject({
+      rawAgentCard: { name: "Agent", capabilities: { streaming: false } },
       discoveryStatus: "available",
       lastCheckedAt: "2026-07-10T12:00:00.000Z",
     });

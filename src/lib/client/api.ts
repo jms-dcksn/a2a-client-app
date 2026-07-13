@@ -1,5 +1,5 @@
 import type {
-  AgentCardSummary,
+  AgentCardDiscoveryResult,
   ChatMessage,
   ChatRequestInput,
   ConnectionInput,
@@ -62,15 +62,16 @@ export async function deleteConnection(connectionId: string): Promise<void> {
   }
 }
 
-export async function fetchAgentCard(connection: ConnectionMetadata): Promise<AgentCardSummary> {
-  const body = await readJson<{ agentCard: AgentCardSummary }>(
+export async function fetchAgentCard(
+  connection: ConnectionMetadata,
+): Promise<AgentCardDiscoveryResult> {
+  return readJson<AgentCardDiscoveryResult>(
     await fetch("/api/agent-card", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ connection }),
     }),
   );
-  return body.agentCard;
 }
 
 export async function sendChatMessage(input: ChatRequestInput): Promise<ChatMessage> {

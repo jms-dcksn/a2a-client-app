@@ -55,12 +55,17 @@ function createConnection(overrides: Partial<ConnectionMetadata> = {}): Connecti
   };
 }
 
+const discovery = {
+  agentCard: { name: "Discovered Agent", skills: [] },
+  rawAgentCard: { name: "Discovered Agent", skills: [] },
+};
+
 describe("useA2AClient", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.loadClientState.mockReturnValue(EMPTY_STATE);
     mocks.deleteConnection.mockResolvedValue(undefined);
-    mocks.fetchAgentCard.mockResolvedValue(undefined);
+    mocks.fetchAgentCard.mockResolvedValue(discovery);
     mocks.fetchAppConfig.mockResolvedValue({
       defaultConnection: createConnection({
         id: "default-uipath-web-search-agent",
@@ -310,7 +315,33 @@ describe("useA2AClient", () => {
     expect(result.current.error).toMatchObject({ message: "Save failed" });
   });
 
-  it("marks discovery failed and exposes refresh errors", async () => {
+  it("returns and stores both agent card representations on refresh", async () => {
+    const connection = createConnection();
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      selectedConnectionId: connection.id,
+    });
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+
+    let refreshed;
+    await act(async () => {
+      refreshed = await result.current.refreshAgentCard(connection);
+    });
+
+    expect(refreshed).toEqual(discovery);
+    expect(result.current.state.connections[0]).toMatchObject({
+      agentCard: discovery.agentCard,
+      rawAgentCard: discovery.rawAgentCard,
+      discoveryStatus: "available",
+    });
+  });
+
+  it("marks discovery failed, exposes the error, and rejects refresh", async () => {
     const connection = createConnection({ discoveryStatus: "available" });
     mocks.loadClientState.mockReturnValue({
       ...EMPTY_STATE,
@@ -324,7 +355,9 @@ describe("useA2AClient", () => {
 
     await waitFor(() => expect(result.current.isReady).toBe(true));
     await act(async () => {
-      await result.current.refreshAgentCard(connection);
+      await expect(result.current.refreshAgentCard(connection)).rejects.toThrow(
+        "Discovery failed",
+      );
     });
 
     expect(result.current.error).toMatchObject({
@@ -424,10 +457,7 @@ describe("useA2AClient", () => {
 
   it("tests public discovery without persisting the connection", async () => {
     mocks.loadClientState.mockReturnValue(EMPTY_STATE);
-    mocks.fetchAgentCard.mockResolvedValueOnce({
-      name: "Discovered Agent",
-      skills: [],
-    });
+    mocks.fetchAgentCard.mockResolvedValueOnce(discovery);
 
     const { useA2AClient } = await import("./useA2AClient");
     const { result } = renderHook(() => useA2AClient());
@@ -440,7 +470,7 @@ describe("useA2AClient", () => {
         baseUrl: "https://temporary.example.com",
         authMode: "none",
       }),
-    ).resolves.toMatchObject({ name: "Discovered Agent" });
+    ).resolves.toEqual(discovery.agentCard);
     expect(mocks.saveConnection).not.toHaveBeenCalled();
     expect(result.current.state.connections).toEqual([]);
   });

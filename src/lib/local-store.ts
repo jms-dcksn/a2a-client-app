@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   ClientState,
   ConnectionMetadata,
+  RawAgentCard,
   Session,
 } from "./types";
 
@@ -69,6 +70,13 @@ function sanitizeAgentCard(value: unknown): AgentCardSummary | undefined {
   };
 }
 
+function sanitizeRawAgentCard(value: unknown): RawAgentCard | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return value as RawAgentCard;
+}
+
 function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
   const record = asRecord(value);
   const id = readString(record, "id");
@@ -110,6 +118,7 @@ function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
     createdAt,
     updatedAt,
     agentCard,
+    rawAgentCard: sanitizeRawAgentCard(record.rawAgentCard),
     discoveryStatus,
     lastCheckedAt: readString(record, "lastCheckedAt"),
   };
@@ -180,6 +189,7 @@ function mergeRuntimeDefault(
         ? connection.hasToken || defaultConnection.hasToken
         : defaultConnection.hasToken,
       agentCard: sameBaseUrl ? connection.agentCard : undefined,
+      rawAgentCard: sameBaseUrl ? connection.rawAgentCard : undefined,
       discoveryStatus: sameBaseUrl
         ? connection.discoveryStatus
         : defaultConnection.discoveryStatus,

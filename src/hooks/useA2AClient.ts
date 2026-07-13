@@ -12,6 +12,7 @@ import {
 import { clientReducer, createSessionTitle } from "@/lib/client/state";
 import { loadClientState, saveClientState } from "@/lib/local-store";
 import type {
+  AgentCardDiscoveryResult,
   AgentCardSummary,
   ChatMessage,
   ClientState,
@@ -149,11 +150,12 @@ export function useA2AClient() {
     dispatch({ type: "connection.saved", connection });
     try {
       const checkedAt = new Date().toISOString();
-      const agentCard = await fetchAgentCard(connection);
+      const { agentCard, rawAgentCard } = await fetchAgentCard(connection);
       dispatch({
         type: "agent-card.saved",
         connectionId: connection.id,
         agentCard,
+        rawAgentCard,
         checkedAt,
       });
     } catch (cause) {
@@ -176,17 +178,22 @@ export function useA2AClient() {
     }
   }
 
-  async function refreshAgentCard(connection: ConnectionMetadata): Promise<void> {
+  async function refreshAgentCard(
+    connection: ConnectionMetadata,
+  ): Promise<AgentCardDiscoveryResult> {
     setError(undefined);
     try {
       const checkedAt = new Date().toISOString();
-      const agentCard = await fetchAgentCard(connection);
+      const discovery = await fetchAgentCard(connection);
+      const { agentCard, rawAgentCard } = discovery;
       dispatch({
         type: "agent-card.saved",
         connectionId: connection.id,
         agentCard,
+        rawAgentCard,
         checkedAt,
       });
+      return discovery;
     } catch (cause) {
       dispatch({
         type: "agent-card.failed",
@@ -194,6 +201,7 @@ export function useA2AClient() {
         checkedAt: new Date().toISOString(),
       });
       setError(toPageError(cause, connection.id));
+      throw cause;
     }
   }
 
@@ -322,16 +330,18 @@ export function useA2AClient() {
 
   async function testConnection(input: ConnectionInput): Promise<AgentCardSummary> {
     const now = new Date().toISOString();
-    return fetchAgentCard({
-      id: input.id || crypto.randomUUID(),
-      name: input.name.trim(),
-      baseUrl: input.baseUrl.trim(),
-      authMode: input.authMode,
-      hasToken: Boolean(input.bearerToken),
-      createdAt: now,
-      updatedAt: now,
-      discoveryStatus: "not_checked",
-    });
+    return (
+      await fetchAgentCard({
+        id: input.id || crypto.randomUUID(),
+        name: input.name.trim(),
+        baseUrl: input.baseUrl.trim(),
+        authMode: input.authMode,
+        hasToken: Boolean(input.bearerToken),
+        createdAt: now,
+        updatedAt: now,
+        discoveryStatus: "not_checked",
+      })
+    ).agentCard;
   }
 
   return {

@@ -55,6 +55,14 @@ describe("POST /api/agent-card", () => {
         httpJsonUrl: undefined,
         skills: [{ id: "forecast", name: "Forecast", description: undefined }],
       },
+      rawAgentCard: {
+        name: "Weather Agent",
+        provider: { organization: "Acme" },
+        supportedInterfaces: [
+          { protocolBinding: "JSONRPC", url: "https://agent.example.com/rpc" },
+        ],
+        skills: [{ id: "forecast", name: "Forecast" }],
+      },
     });
     expect(fetch).toHaveBeenCalledWith(
       "https://agent.example.com/.well-known/agent-card.json",

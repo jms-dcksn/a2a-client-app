@@ -18,6 +18,11 @@ describe("local-store", () => {
   });
 
   it("round-trips non-secret client state", () => {
+    const rawAgentCard = {
+      name: "Agent One",
+      provider: { organization: "Acme" },
+      skills: [{ id: "search", name: "Search" }],
+    };
     const state: ClientState = {
       connections: [
         {
@@ -29,6 +34,7 @@ describe("local-store", () => {
           createdAt: "2026-07-09T00:00:00.000Z",
           updatedAt: "2026-07-09T00:00:00.000Z",
           agentCard: undefined,
+          rawAgentCard,
           discoveryStatus: "not_checked",
           lastCheckedAt: undefined,
         },
@@ -176,6 +182,35 @@ describe("local-store", () => {
     expect(loaded.connections[0]).toMatchObject({
       discoveryStatus: "available",
     });
+    expect(loaded.connections[0].rawAgentCard).toBeUndefined();
+  });
+
+  it.each([
+    ["array", [{ name: "Agent One" }]],
+    ["string", "Agent One"],
+    ["null", null],
+  ])("drops %s raw agent-card values when loading", (_, rawAgentCard) => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            rawAgentCard,
+          },
+        ],
+        sessions: [],
+        messages: [],
+      }),
+    );
+
+    expect(loadClientState(localStorage).connections[0].rawAgentCard).toBeUndefined();
   });
 
   it("migrates a stored connection without an agent card to not checked", () => {
@@ -227,6 +262,11 @@ describe("local-store", () => {
     const storedDefault = {
       ...getDefaultConnection(),
       agentCard: { name: "Old Agent", skills: [] },
+      rawAgentCard: {
+        name: "Agent One",
+        provider: { organization: "Acme" },
+        skills: [{ id: "search", name: "Search" }],
+      },
       discoveryStatus: "available" as const,
       lastCheckedAt: "2026-07-10T00:00:00.000Z",
     };
@@ -266,6 +306,7 @@ describe("local-store", () => {
       discoveryStatus: "not_checked",
     });
     expect(loaded.connections[0].agentCard).toBeUndefined();
+    expect(loaded.connections[0].rawAgentCard).toBeUndefined();
     expect(loaded.connections[0].lastCheckedAt).toBeUndefined();
     expect(loaded.connections[1]).toMatchObject({
       id: "custom-agent",

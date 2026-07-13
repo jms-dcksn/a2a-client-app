@@ -1,9 +1,45 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendChatMessage } from "./api";
+import { fetchAgentCard, sendChatMessage } from "./api";
 
 describe("client/api", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("returns the normalized and raw agent cards unchanged", async () => {
+    const discovery = {
+      agentCard: { name: "Agent", skills: [] },
+      rawAgentCard: {
+        name: "Agent",
+        capabilities: { streaming: false },
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(discovery), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    const connection = {
+      id: "conn-1",
+      name: "Agent",
+      baseUrl: "https://agent.example.com",
+      authMode: "none" as const,
+      hasToken: false,
+      createdAt: "2026-07-09T00:00:00.000Z",
+      updatedAt: "2026-07-09T00:00:00.000Z",
+    };
+
+    await expect(fetchAgentCard(connection)).resolves.toEqual(discovery);
+    expect(fetch).toHaveBeenCalledWith("/api/agent-card", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ connection }),
+    });
   });
 
   it("preserves structured route error details", async () => {
