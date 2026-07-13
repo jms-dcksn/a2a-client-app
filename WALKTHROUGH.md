@@ -47,7 +47,7 @@ Connection setup is deliberately split into two same-origin calls. First, the br
 
 ### 2.1 Browser orchestration
 
-`saveConnectionAndDiscover()` in `src/hooks/useA2AClient.ts` first saves the connection, then performs discovery:
+[`saveConnectionAndDiscover()`](src/hooks/useA2AClient.ts) first saves the connection, then performs discovery:
 
 ```ts
 connection = await saveConnection(input);
@@ -70,7 +70,7 @@ dispatch({
 
 ### 2.2 Saving safe metadata and sealing the token
 
-The `POST()` handler in `src/app/api/connections/route.ts` normalizes the URL, creates safe metadata, and stores the token separately:
+The [`POST()` connection handler](src/app/api/connections/route.ts) normalizes the URL, creates safe metadata, and stores the token separately:
 
 ```ts
 const token = body.bearerToken?.trim();
@@ -93,7 +93,7 @@ return NextResponse.json({ connection });
 - **What it deliberately omits:** `safeConnection()` has no bearer-token field, so the response cannot echo the plaintext credential.
 - **Why it matters:** browser code can render and persist the connection without gaining access to the credential used for server-to-server A2A calls.
 
-`saveConnectionToken()` and `readConnectionToken()` in `src/lib/server/token-cookies.ts` bind the sealed value to both a connection ID and base URL:
+[`saveConnectionToken()` and `readConnectionToken()`](src/lib/server/token-cookies.ts) bind the sealed value to both a connection ID and base URL:
 
 ```ts
 const payload: TokenCookiePayload = { token, baseUrl };
@@ -117,7 +117,7 @@ return payload.token;
 
 ### 2.3 Public Agent Card retrieval
 
-`POST()` in `src/app/api/agent-card/route.ts` turns the connection base URL into the standard discovery URL:
+The [`POST()` Agent Card handler](src/app/api/agent-card/route.ts) turns the connection base URL into the standard discovery URL:
 
 ```ts
 const baseUrl = normalizeBaseUrl(body.connection.baseUrl);
@@ -140,7 +140,7 @@ return NextResponse.json({ agentCard, rawAgentCard });
 
 ### 2.4 Raw card versus normalized card
 
-The raw card preserves fields the UI does not yet understand. `normalizeAgentCard()` in `src/lib/a2a/protocol.ts` derives a stable view and identifies both advertised bindings:
+The raw card preserves fields the UI does not yet understand. [`normalizeAgentCard()`](src/lib/a2a/protocol.ts) derives a stable view and identifies both advertised bindings:
 
 ```ts
 for (const item of interfaces) {
@@ -161,7 +161,7 @@ for (const item of interfaces) {
 - **What it deliberately omits:** unknown extensions and other card fields are not copied into `AgentCardSummary`; they remain available in `rawAgentCard`.
 - **Why it matters:** UI code gets a small predictable shape without destroying the original protocol document.
 
-For chat, `selectJsonRpcUrl()` is decisive:
+For chat, [`selectJsonRpcUrl()`](src/lib/a2a/protocol.ts) is decisive:
 
 ```ts
 export function selectJsonRpcUrl(card: AgentCardSummary): string {
@@ -186,7 +186,7 @@ Three credentials/state categories must not be confused:
 
 - Browser-readable `localStorage` contains safe metadata, raw and normalized Agent Cards, sessions, messages, and returned A2A task/context IDs.
 - Next.js can read the sealed A2A bearer cookie and may resolve a configured default token. It adds that token only to the outbound remote A2A request.
-- When `A2A_BEARER_TOKEN` is configured, the remote server compares the caller's A2A bearer token against it. When it is absent, the server logs a warning and leaves its A2A interfaces public. Separately, the server obtains and caches a UiPath OAuth access token for the model and MCP service.
+- When `A2A_BEARER_TOKEN` is configured, the remote server compares the caller's A2A bearer token against it. When it is absent, the server logs a warning and leaves its A2A interfaces public. Separately, the remote server may cache and refresh a UiPath OAuth access token for the model and MCP service when external-app credentials are configured.
 
 When remote bearer enforcement is enabled, the A2A bearer token authenticates **client to remote agent**. The UiPath OAuth token authenticates **remote agent to UiPath services**. They serve different hops and never need to be the same value.
 
@@ -205,7 +205,7 @@ The diagram's numbered path can be read as four nested conversations:
 
 ### 3.1 Capture the browser input
 
-`ChatPane.submit()` trims the draft, clears it, and awaits the callback:
+[`ChatPane.submit()`](src/components/ChatPane.tsx) trims the draft, clears it, and awaits the callback:
 
 ```ts
 async function submit(event: FormEvent<HTMLFormElement>) {
@@ -218,7 +218,7 @@ async function submit(event: FormEvent<HTMLFormElement>) {
 }
 ```
 
-The hook's `sendMessage()` creates a local session if needed, adds the user's message, and immediately adds an empty assistant placeholder with `status: "pending"`:
+The hook's [`sendMessage()`](src/hooks/useA2AClient.ts) creates a local session if needed, adds the user's message, and immediately adds an empty assistant placeholder with `status: "pending"`:
 
 ```ts
 dispatch({ type: "message.added", message: userMessage });
@@ -241,7 +241,7 @@ This is why the interface says `Waiting for agent...`: it is local optimistic st
 
 ### 3.2 The browser-to-Next.js application packet
 
-`sendChatMessage()` simply posts JSON and reads `{ message: ChatMessage }`:
+[`sendChatMessage()`](src/lib/client/api.ts) simply posts JSON and reads `{ message: ChatMessage }`:
 
 ```ts
 await fetch("/api/chat", {
@@ -274,7 +274,7 @@ This is an **application-local packet**, not an A2A protocol message. `sessionId
 
 ### 3.3 Next.js resolves the protected remote call
 
-The `/api/chat` handler performs these operations in order:
+The [`/api/chat` handler](src/app/api/chat/route.ts) performs these operations in order:
 
 1. Parse the application packet and require non-empty message text.
 2. Normalize the connection base URL.
@@ -406,7 +406,7 @@ A JSON-RPC protocol failure instead uses an `error` member, often over HTTP 200:
 }
 ```
 
-The current packet builder is short enough to show exactly:
+The current [`buildSendMessageRequest()` packet builder](src/lib/a2a/protocol.ts) is short enough to show exactly:
 
 ```ts
 export function buildSendMessageRequest(input: {
@@ -505,7 +505,7 @@ The numeric code and textual status are fields in the nested error body; the HTT
 | Streaming send | Method `SendStreamingMessage`; SSE response | `POST /a2a/rest/message:stream`; SSE response | Not implemented |
 | Task lookup | Method `GetTask` | `GET /a2a/rest/tasks/{id}` | Not implemented |
 | Existing-task subscription | Method `SubscribeToTask`; SSE | `GET` or `POST /a2a/rest/tasks/{id}:subscribe`; SSE | Not implemented |
-| Cancellation | A JSON-RPC task-cancel operation | `POST /a2a/rest/tasks/{id}:cancel` | Not implemented |
+| Cancellation | Method `CancelTask` | `POST /a2a/rest/tasks/{id}:cancel` | Not implemented |
 
 The concrete remote server registers both bindings against the same `DefaultRequestHandler`, so choosing a binding changes network framing and routing, not the executor's core task semantics.
 
@@ -515,7 +515,7 @@ The concrete remote server registers both bindings against the same `DefaultRequ
 
 ### 5.1 Route registration converges on one handler
 
-`build_app()` in `../a2a-uipath-agent/server.py` wires one executor and in-memory task store into the SDK handler, then exposes the public card and both A2A bindings:
+[`build_app()`](../a2a-uipath-agent/server.py) wires one executor and in-memory task store into the SDK handler, then exposes the public card and both A2A bindings:
 
 ```py
 request_handler = DefaultRequestHandler(
@@ -540,7 +540,7 @@ When `A2A_BEARER_TOKEN` is configured, the bearer middleware protects `/a2a/json
 
 ### 5.2 The executor emits an ordered internal event sequence
 
-`UiPathAgentExecutor.execute()` receives a `RequestContext` and an `EventQueue`. This executor explicitly begins its sequence by emitting the submitted `Task` itself:
+[`UiPathAgentExecutor.execute()`](../a2a-uipath-agent/server.py) receives a `RequestContext` and an `EventQueue`. This executor explicitly begins its sequence by emitting the submitted `Task` itself:
 
 ```py
 await event_queue.enqueue_event(
@@ -562,7 +562,7 @@ await updater.start_work()
 
 This is the concrete executor's chosen, easy-to-follow event sequence: submitted task, working status, artifact, then terminal status. `start_work()` emits the working-state update. It is not a general SDK requirement that every executor manually enqueue the initial `Task`; the SDK's task manager/aggregator can synthesize a task when a status or artifact event arrives first.
 
-Next, the executor extracts text and waits for the UiPath-backed agent:
+Next, the [executor](../a2a-uipath-agent/server.py) extracts text and waits for the UiPath-backed agent:
 
 ```py
 user_input = context.get_user_input()
@@ -576,7 +576,7 @@ await updater.complete()
 
 The agent runner may acquire or refresh a separate UiPath OAuth access token, connect to the configured MCP endpoint, call the model/tool agent, and return final text. Only then does the executor emit an artifact followed by completed status.
 
-If invocation throws, the executor emits failed status with an agent-authored message and returns:
+If invocation throws, the [executor's failure branch](../a2a-uipath-agent/server.py) emits failed status with an agent-authored message and returns:
 
 ```py
 await updater.failed(
@@ -647,7 +647,7 @@ Here is a representative final packet returned by the concrete JSON-RPC route:
 
 ### 6.1 Text extraction precedence
 
-`extractAssistantText()` first rejects a top-level JSON-RPC `error.message`. It then chooses `result.task`, `result.message`, or the result itself and records its task/context IDs. Text is selected in this exact order:
+[`extractAssistantText()`](src/lib/a2a/protocol.ts) first rejects a top-level JSON-RPC `error.message`. It then chooses `result.task`, `result.message`, or the result itself and records its task/context IDs. Text is selected in this exact order:
 
 1. The most recent non-empty artifact, scanning artifacts from last to first.
 2. `status.message.parts`.
@@ -679,7 +679,7 @@ This precedence lets a failed task's `status.message` surface when there is no a
 
 ### 6.2 Mapping remote identity into local state
 
-`/api/chat` maps normalized identifiers onto the local message:
+The [`/api/chat` handler](src/app/api/chat/route.ts) maps normalized identifiers onto the local message:
 
 ```ts
 {
@@ -691,9 +691,9 @@ This precedence lets a failed task's `status.message` surface when there is no a
 }
 ```
 
-The hook updates the existing pending assistant bubble with this data. `saveClientState()` passes the entire state through `sanitizeClientState()` before serialization, retaining only known connection, card, session, and message fields. Plaintext bearer tokens are not part of any accepted client-state type.
+The [client hook](src/hooks/useA2AClient.ts) updates the existing pending assistant bubble with this data. [`saveClientState()` and `sanitizeClientState()`](src/lib/local-store.ts) filter the entire state before serialization, retaining only known connection, card, session, and message fields. Plaintext bearer tokens are not part of any accepted client-state type.
 
-On a later turn in the same browser session, `findLatestContextId()` selects the most recent message carrying `a2aContextId`. The next A2A message reuses that context. The current builder has no `taskId` field and always omits one, so the remote handler assigns a distinct task for every turn; context continuity does not mean task reuse. Each turn also receives a new JSON-RPC request ID and message ID.
+On a later turn in the same browser session, [`findLatestContextId()`](src/hooks/useA2AClient.ts) selects the most recent message carrying `a2aContextId`. The next A2A message reuses that context. The current [packet builder](src/lib/a2a/protocol.ts) has no `taskId` field and always omits one, so the remote handler assigns a distinct task for every turn; context continuity does not mean task reuse. Each turn also receives a new JSON-RPC request ID and message ID.
 
 ### 6.3 Failure layers
 
@@ -745,18 +745,18 @@ None of these choices should be inferred from the current single-agent chat clie
 
 | File | Load-bearing responsibility |
 |---|---|
-| `src/components/ChatPane.tsx` | Captures trimmed input, shows pending/sent/failed messages, and exposes retry or credential editing. |
-| `src/hooks/useA2AClient.ts` | Orchestrates connection discovery, browser sessions, pending placeholders, remote context reuse, retries, reducer updates, and persistence. |
-| `src/lib/client/api.ts` | Defines same-origin browser fetches and translates local API error envelopes into `ApiClientError`. |
-| `src/app/api/connections/route.ts` | Validates connection input, normalizes base URLs, creates safe metadata, and stores/clears server-side tokens. |
-| `src/lib/server/token-cookies.ts` | Seals tokens into HTTP-only cookies and requires the saved base URL to match at read time. |
-| `src/app/api/agent-card/route.ts` | Performs public Agent Card discovery with timeout and returns raw plus normalized forms. |
-| `src/lib/a2a/protocol.ts` | Normalizes Agent Cards, selects JSON-RPC, builds `SendMessage`, and extracts assistant text/task/context identity. |
-| `src/app/api/chat/route.ts` | Resolves credentials, re-discovers and validates the endpoint, sends the 60-second unary A2A request, and maps the response to `ChatMessage`. |
-| `src/lib/server/http.ts` | Supplies URL/private-network/origin validation, safe connection construction, and local JSON error envelopes. |
-| `src/lib/local-store.ts` | Sanitizes all browser state during load/save and preserves only recognized fields. |
-| `src/lib/types.ts` | Separates connection input, safe metadata, browser session/message, and normalized Agent Card contracts. |
-| `../a2a-uipath-agent/server.py` | Advertises both bindings, conditionally authenticates A2A routes when configured, registers the SDK handler/store, emits task events, and delegates to the UiPath-backed agent. |
+| [`src/components/ChatPane.tsx`](src/components/ChatPane.tsx) | Captures trimmed input, shows pending/sent/failed messages, and exposes retry or credential editing. |
+| [`src/hooks/useA2AClient.ts`](src/hooks/useA2AClient.ts) | Orchestrates connection discovery, browser sessions, pending placeholders, remote context reuse, retries, reducer updates, and persistence. |
+| [`src/lib/client/api.ts`](src/lib/client/api.ts) | Defines same-origin browser fetches and translates local API error envelopes into `ApiClientError`. |
+| [`src/app/api/connections/route.ts`](src/app/api/connections/route.ts) | Validates connection input, normalizes base URLs, creates safe metadata, and stores/clears server-side tokens. |
+| [`src/lib/server/token-cookies.ts`](src/lib/server/token-cookies.ts) | Seals tokens into HTTP-only cookies and requires the saved base URL to match at read time. |
+| [`src/app/api/agent-card/route.ts`](src/app/api/agent-card/route.ts) | Performs public Agent Card discovery with timeout and returns raw plus normalized forms. |
+| [`src/lib/a2a/protocol.ts`](src/lib/a2a/protocol.ts) | Normalizes Agent Cards, selects JSON-RPC, builds `SendMessage`, and extracts assistant text/task/context identity. |
+| [`src/app/api/chat/route.ts`](src/app/api/chat/route.ts) | Resolves credentials, re-discovers and validates the endpoint, sends the 60-second unary A2A request, and maps the response to `ChatMessage`. |
+| [`src/lib/server/http.ts`](src/lib/server/http.ts) | Supplies URL/private-network/origin validation, safe connection construction, and local JSON error envelopes. |
+| [`src/lib/local-store.ts`](src/lib/local-store.ts) | Sanitizes all browser state during load/save and preserves only recognized fields. |
+| [`src/lib/types.ts`](src/lib/types.ts) | Separates connection input, safe metadata, browser session/message, and normalized Agent Card contracts. |
+| [`../a2a-uipath-agent/server.py`](../a2a-uipath-agent/server.py) | Advertises both bindings, conditionally authenticates A2A routes when configured, registers the SDK handler/store, emits task events, and delegates to the UiPath-backed agent. |
 
 ## 9. Packet and endpoint cheat sheet
 
@@ -768,6 +768,8 @@ None of these choices should be inferred from the current single-agent chat clie
 | Browser chat | `POST /api/chat` | Local `ChatRequestInput` -> `{ message: ChatMessage }`. |
 | Current remote send | `POST /a2a/jsonrpc` | JSON-RPC `SendMessage` -> JSON-RPC `result.task` or `result.message`. |
 | HTTP+JSON unary alternative | `POST /a2a/rest/message:send` | Direct send body -> direct task/message response wrapper. |
+| JSON-RPC cancellation | `POST /a2a/jsonrpc`, method `CancelTask` | JSON-RPC params identify the task; the response returns the resulting task or an RPC error. Not implemented by this client. |
+| HTTP+JSON cancellation | `POST /a2a/rest/tasks/{id}:cancel` | The task ID is carried in the URL; success returns the canceled task wrapper. Not implemented by this client. |
 | JSON-RPC streaming alternative | `POST /a2a/jsonrpc`, `SendStreamingMessage` | SSE events. |
 | HTTP+JSON streaming alternative | `POST /a2a/rest/message:stream` | SSE events. |
 | JSON-RPC task lookup | `POST /a2a/jsonrpc`, `GetTask` | Task snapshot. |

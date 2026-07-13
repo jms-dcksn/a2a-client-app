@@ -38,7 +38,7 @@
   <rect x="1060" y="185" width="300" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
   <text x="1080" y="220" class="label">Event queue + manager</text>
   <text x="1080" y="252" class="body">server-only ordered events</text>
-  <text x="1080" y="284" class="body">initial Task must be first</text>
+  <text x="1080" y="284" class="body">this executor emits Task first</text>
   <text x="1080" y="316" class="body" fill="#9a3412">live subscription source (tap)</text>
   <path d="M1030 267H1060" class="flow"/>
 
@@ -51,7 +51,7 @@
 
   <text x="470" y="398" class="section">Concrete success sequence</text>
   <rect x="470" y="425" width="250" height="110" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="490" y="458" class="label">1. Task</text><text x="490" y="489" class="code">SUBMITTED</text><text x="490" y="518" class="body">must be enqueued first</text>
+  <text x="490" y="458" class="label">1. Task</text><text x="490" y="489" class="code">SUBMITTED</text><text x="490" y="518" class="body">this executor emits it first</text>
   <rect x="780" y="425" width="250" height="110" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
   <text x="800" y="458" class="label">2. TaskStatusUpdate</text><text x="800" y="489" class="code">WORKING</text><text x="800" y="518" class="body">start_work()</text>
   <rect x="1090" y="425" width="250" height="110" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>

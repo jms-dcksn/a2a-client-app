@@ -25,8 +25,8 @@
   <text x="110" y="576" class="small">Token is inaccessible to browser JavaScript</text>
   <rect x="82" y="625" width="401" height="105" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="110" y="665" class="label" fill="#b91c1c">1. Transient bearer-token form input</text>
-  <text x="110" y="694" class="body" fill="#b91c1c">Send once to /api/connections;</text>
-  <text x="110" y="719" class="small" fill="#b91c1c">never persisted</text>
+  <text x="110" y="694" class="small" fill="#b91c1c">Sent once; not retained in browser-readable state</text>
+  <text x="110" y="719" class="small" fill="#b91c1c">or persisted in plaintext</text>
 
   <rect x="570" y="135" width="475" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="595" y="176" class="zone-title" fill="#6d28d9">Next.js server-readable</text>
@@ -54,10 +54,11 @@
   <text x="1161" y="289" class="body">Authenticates the caller</text>
   <text x="1161" y="322" class="small">Compared by bearer middleware</text>
   <rect x="1133" y="405" width="384" height="170" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="4"/>
-  <text x="1161" y="445" class="label" fill="#b91c1c">Cached UiPath OAuth access token</text>
+  <text x="1161" y="445" class="label" fill="#b91c1c">UiPath OAuth access token</text>
   <text x="1161" y="479" class="body">Authorizes downstream services</text>
   <text x="1161" y="512" class="small">Used for UiPath model and MCP access</text>
-  <text x="1161" y="545" class="small">Obtained and refreshed by remote server</text>
+  <text x="1161" y="545" class="small">May be refreshed when external-app</text>
+  <text x="1161" y="568" class="small">credentials are configured</text>
   <rect x="1133" y="625" width="384" height="105" rx="14" fill="#ffffff" stroke="#c2410c" stroke-width="2"/>
   <text x="1161" y="665" class="label">Different credentials</text>
   <text x="1161" y="698" class="body">A2A bearer token ≠ UiPath OAuth token</text>
@@ -69,6 +70,6 @@
 
   <rect x="55" y="825" width="1490" height="120" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
   <text x="80" y="858" class="label" fill="#172033">Security rule</text>
-  <text x="80" y="892" class="body" fill="#172033">Red outlines and arrows identify credential-bearing storage or movement. Transient form input is never persisted.</text>
+  <text x="80" y="892" class="body" fill="#172033">Red outlines and arrows identify credential-bearing storage or movement. Transient form input is not retained in browser-readable state or persisted in plaintext.</text>
   <text x="80" y="923" class="body" fill="#172033">The A2A credential authenticates the Next.js caller; the separate UiPath OAuth credential authorizes remote downstream access.</text>
 </svg>
