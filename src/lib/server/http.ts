@@ -137,6 +137,10 @@ export function isInvalidRequestError(error: unknown): error is InvalidRequestEr
   return error instanceof InvalidRequestError;
 }
 
+export function isTimeoutError(error: unknown): boolean {
+  return error instanceof Error && error.name === "TimeoutError";
+}
+
 export function safeConnection(input: {
   id?: string;
   name: string;

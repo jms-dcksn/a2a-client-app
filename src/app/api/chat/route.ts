@@ -9,6 +9,7 @@ import {
 import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
 import {
   isInvalidRequestError,
+  isTimeoutError,
   jsonError,
   normalizeBaseUrl,
   readJsonBody,
@@ -34,6 +35,9 @@ async function discoverJsonRpcUrl(baseUrl: string): Promise<string> {
   } catch (error) {
     if (error instanceof A2AClientError || isInvalidRequestError(error)) {
       throw error;
+    }
+    if (isTimeoutError(error)) {
+      throw new A2AClientError("Agent request timed out", "TIMEOUT", 504);
     }
     return `${baseUrl}/a2a/jsonrpc`;
   }
@@ -129,6 +133,10 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     if (error instanceof A2AClientError) {
       return jsonError(error.code, error.message, error.status || 502);
+    }
+
+    if (isTimeoutError(error)) {
+      return jsonError("TIMEOUT", "Agent request timed out", 504);
     }
 
     const message = error instanceof Error ? error.message : "A2A request failed";

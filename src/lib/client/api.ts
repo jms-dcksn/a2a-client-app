@@ -10,24 +10,27 @@ export interface AppConfig {
   defaultConnection: ConnectionMetadata;
 }
 
+export class ApiClientError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json();
   if (!response.ok) {
-    const message = body?.error?.message || `Request failed with HTTP ${response.status}`;
-    throw new Error(message);
+    throw new ApiClientError(
+      body?.error?.code || "HTTP_ERROR",
+      body?.error?.message || `Request failed with HTTP ${response.status}`,
+      response.status,
+    );
   }
   return body as T;
-}
-
-async function readErrorMessage(response: Response): Promise<string> {
-  const contentType = response.headers.get("content-type") || "";
-
-  if (contentType.includes("application/json")) {
-    const body = (await response.json()) as { error?: { message?: string } };
-    return body?.error?.message || `Request failed with HTTP ${response.status}`;
-  }
-
-  return `Request failed with HTTP ${response.status}`;
 }
 
 export async function saveConnection(input: ConnectionInput): Promise<ConnectionMetadata> {
@@ -55,7 +58,7 @@ export async function deleteConnection(connectionId: string): Promise<void> {
     method: "DELETE",
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
+    await readJson<unknown>(response);
   }
 }
 

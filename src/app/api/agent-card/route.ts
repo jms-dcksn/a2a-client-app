@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeAgentCard } from "@/lib/a2a/protocol";
 import {
   isInvalidRequestError,
+  isTimeoutError,
   jsonError,
   normalizeBaseUrl,
   readJsonBody,
@@ -36,6 +37,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (error) {
     if (isInvalidRequestError(error)) {
       return jsonError("INVALID_REQUEST", error.message, 400);
+    }
+
+    if (isTimeoutError(error)) {
+      return jsonError("TIMEOUT", "Agent discovery timed out", 504);
     }
 
     const message = error instanceof Error ? error.message : "Could not read agent card";

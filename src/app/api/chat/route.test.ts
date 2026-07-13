@@ -568,4 +568,39 @@ describe("POST /api/chat", () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("returns an actionable timeout response when agent discovery times out", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(
+      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Hi",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(504);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "TIMEOUT",
+        message: "Agent request timed out",
+      },
+    });
+  });
 });

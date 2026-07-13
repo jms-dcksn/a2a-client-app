@@ -686,7 +686,7 @@ git commit -m "feat: hydrate runtime agent defaults"
 - Consumes: existing `{ error: { code, message } }` route responses.
 - Produces: `ApiClientError` and `isTimeoutError(error: unknown): boolean`.
 
-- [ ] **Step 1: Write a failing typed-client-error test**
+- [x] **Step 1: Write a failing typed-client-error test**
 
 Create `src/lib/client/api.test.ts` and stub fetch to return:
 
@@ -710,7 +710,7 @@ await expect(sendChatMessage(input)).rejects.toMatchObject({
 });
 ```
 
-- [ ] **Step 2: Write failing timeout tests**
+- [x] **Step 2: Write failing timeout tests**
 
 In `src/lib/server/http.test.ts` assert:
 
@@ -734,7 +734,7 @@ assert HTTP 504 with:
 Use `Agent discovery timed out` for `/api/agent-card` if the timeout happens
 during card discovery.
 
-- [ ] **Step 3: Run the focused tests and verify they fail**
+- [x] **Step 3: Run the focused tests and verify they fail**
 
 ```bash
 npm test -- src/lib/client/api.test.ts src/lib/server/http.test.ts src/app/api/chat/route.test.ts src/app/api/agent-card/route.test.ts
@@ -743,7 +743,7 @@ npm test -- src/lib/client/api.test.ts src/lib/server/http.test.ts src/app/api/c
 Expected: FAIL because errors are plain `Error` objects and timeouts map to
 generic network/discovery errors.
 
-- [ ] **Step 4: Add the typed browser API error**
+- [x] **Step 4: Add the typed browser API error**
 
 Add to `src/lib/client/api.ts`:
 
@@ -779,7 +779,7 @@ async function readJson<T>(response: Response): Promise<T> {
 Update `readErrorMessage` or remove it by using `readJson` consistently for
 delete responses. A 204 delete remains a special success path.
 
-- [ ] **Step 5: Add reusable timeout detection**
+- [x] **Step 5: Add reusable timeout detection**
 
 Add to `src/lib/server/http.ts`:
 
@@ -789,7 +789,7 @@ export function isTimeoutError(error: unknown): boolean {
 }
 ```
 
-- [ ] **Step 6: Map chat and discovery timeouts**
+- [x] **Step 6: Map chat and discovery timeouts**
 
 In `discoverJsonRpcUrl`, rethrow a typed timeout instead of falling back:
 
@@ -815,7 +815,7 @@ if (isTimeoutError(error)) {
 }
 ```
 
-- [ ] **Step 7: Run focused and full tests**
+- [x] **Step 7: Run focused and full tests**
 
 ```bash
 npm test -- src/lib/client/api.test.ts src/lib/server/http.test.ts src/app/api/chat/route.test.ts src/app/api/agent-card/route.test.ts
@@ -824,7 +824,7 @@ npm test
 
 Expected: all tests PASS.
 
-- [ ] **Step 8: Commit typed errors and timeout mapping**
+- [x] **Step 8: Commit typed errors and timeout mapping**
 
 ```bash
 git add src/lib/client/api.ts src/lib/client/api.test.ts src/lib/server/http.ts src/lib/server/http.test.ts src/app/api/chat/route.ts src/app/api/chat/route.test.ts src/app/api/agent-card/route.ts src/app/api/agent-card/route.test.ts
