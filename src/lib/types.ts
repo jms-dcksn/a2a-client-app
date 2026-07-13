@@ -4,6 +4,8 @@ export type MessageRole = "user" | "assistant" | "system";
 
 export type MessageStatus = "pending" | "sent" | "failed";
 
+export type DiscoveryStatus = "not_checked" | "available" | "failed";
+
 export interface AgentSkillSummary {
   id: string;
   name: string;
@@ -29,6 +31,8 @@ export interface ConnectionMetadata {
   createdAt: string;
   updatedAt: string;
   agentCard?: AgentCardSummary;
+  discoveryStatus?: DiscoveryStatus;
+  lastCheckedAt?: string;
 }
 
 export interface Session {

@@ -72,7 +72,12 @@ export function useA2AClient() {
     dispatch({ type: "connection.saved", connection });
     try {
       const agentCard = await fetchAgentCard(connection);
-      dispatch({ type: "agent-card.saved", connectionId: connection.id, agentCard });
+      dispatch({
+        type: "agent-card.saved",
+        connectionId: connection.id,
+        agentCard,
+        checkedAt: new Date().toISOString(),
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read agent card");
     }
@@ -87,7 +92,12 @@ export function useA2AClient() {
   async function refreshAgentCard(connection: ConnectionMetadata): Promise<void> {
     setError(undefined);
     const agentCard = await fetchAgentCard(connection);
-    dispatch({ type: "agent-card.saved", connectionId: connection.id, agentCard });
+    dispatch({
+      type: "agent-card.saved",
+      connectionId: connection.id,
+      agentCard,
+      checkedAt: new Date().toISOString(),
+    });
   }
 
   function createSession(connectionId: string, firstMessage = "New chat"): Session {

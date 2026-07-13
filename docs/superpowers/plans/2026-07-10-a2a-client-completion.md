@@ -255,7 +255,7 @@ git commit -m "feat: preserve a2a session context"
 - Consumes: existing `ConnectionMetadata.agentCard` and `updatedAt`.
 - Produces: `DiscoveryStatus`, `ConnectionMetadata.discoveryStatus`, `ConnectionMetadata.lastCheckedAt`, and the `agent-card.failed` reducer action.
 
-- [ ] **Step 1: Write failing local-storage migration tests**
+- [x] **Step 1: Write failing local-storage migration tests**
 
 Add a test that stores an old connection with an agent card but no discovery
 fields, then assert:
@@ -276,7 +276,7 @@ expect(loaded.connections[0]).toMatchObject({
 });
 ```
 
-- [ ] **Step 2: Write failing reducer tests for success and failure timestamps**
+- [x] **Step 2: Write failing reducer tests for success and failure timestamps**
 
 Add these actions to `src/lib/client/state.test.ts`:
 
@@ -305,7 +305,7 @@ expect(failed.connections[0]).toMatchObject({
 });
 ```
 
-- [ ] **Step 3: Run the focused tests and verify they fail**
+- [x] **Step 3: Run the focused tests and verify they fail**
 
 ```bash
 npm test -- src/lib/local-store.test.ts src/lib/client/state.test.ts
@@ -313,7 +313,7 @@ npm test -- src/lib/local-store.test.ts src/lib/client/state.test.ts
 
 Expected: FAIL because discovery metadata and the failure action do not exist.
 
-- [ ] **Step 4: Add the discovery types and safe defaults**
+- [x] **Step 4: Add the discovery types and safe defaults**
 
 Add to `src/lib/types.ts`:
 
@@ -332,7 +332,7 @@ Add `discoveryStatus: "not_checked"` in both `getDefaultConnection` in
 `src/lib/defaults.ts` and the object returned by `safeConnection` in
 `src/lib/server/http.ts`.
 
-- [ ] **Step 5: Migrate discovery fields during local-state sanitization**
+- [x] **Step 5: Migrate discovery fields during local-state sanitization**
 
 In `sanitizeConnection`, sanitize the agent card once and derive status:
 
@@ -357,7 +357,7 @@ discoveryStatus,
 lastCheckedAt: readString(record, "lastCheckedAt"),
 ```
 
-- [ ] **Step 6: Make reducer transitions deterministic**
+- [x] **Step 6: Make reducer transitions deterministic**
 
 Change the action union in `src/lib/client/state.ts`:
 
@@ -408,7 +408,7 @@ case "agent-card.failed":
 Update existing `agent-card.saved` dispatches and tests to pass
 `checkedAt: new Date().toISOString()` or a fixed test timestamp.
 
-- [ ] **Step 7: Run focused and full tests**
+- [x] **Step 7: Run focused and full tests**
 
 ```bash
 npm test -- src/lib/local-store.test.ts src/lib/client/state.test.ts
@@ -417,7 +417,7 @@ npm test
 
 Expected: all tests PASS.
 
-- [ ] **Step 8: Commit the discovery model**
+- [x] **Step 8: Commit the discovery model**
 
 ```bash
 git add src/lib/types.ts src/lib/defaults.ts src/lib/server/http.ts src/lib/local-store.ts src/lib/local-store.test.ts src/lib/client/state.ts src/lib/client/state.test.ts src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx

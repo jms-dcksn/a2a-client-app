@@ -11,7 +11,13 @@ export type ClientAction =
   | { type: "connection.saved"; connection: ConnectionMetadata }
   | { type: "connection.deleted"; connectionId: string }
   | { type: "connection.selected"; connectionId: string }
-  | { type: "agent-card.saved"; connectionId: string; agentCard: AgentCardSummary }
+  | {
+      type: "agent-card.saved";
+      connectionId: string;
+      agentCard: AgentCardSummary;
+      checkedAt: string;
+    }
+  | { type: "agent-card.failed"; connectionId: string; checkedAt: string }
   | { type: "session.created"; session: Session }
   | { type: "session.selected"; sessionId: string }
   | { type: "message.added"; message: ChatMessage }
@@ -74,7 +80,27 @@ export function clientReducer(state: ClientState, action: ClientAction): ClientS
         ...state,
         connections: state.connections.map((connection) =>
           connection.id === action.connectionId
-            ? { ...connection, agentCard: action.agentCard, updatedAt: new Date().toISOString() }
+            ? {
+                ...connection,
+                agentCard: action.agentCard,
+                discoveryStatus: "available",
+                lastCheckedAt: action.checkedAt,
+                updatedAt: action.checkedAt,
+              }
+            : connection,
+        ),
+      };
+    case "agent-card.failed":
+      return {
+        ...state,
+        connections: state.connections.map((connection) =>
+          connection.id === action.connectionId
+            ? {
+                ...connection,
+                discoveryStatus: "failed",
+                lastCheckedAt: action.checkedAt,
+                updatedAt: action.checkedAt,
+              }
             : connection,
         ),
       };

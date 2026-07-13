@@ -155,5 +155,6 @@ export function safeConnection(input: {
     hasToken: input.hasToken,
     createdAt: now,
     updatedAt: now,
+    discoveryStatus: "not_checked",
   };
 }

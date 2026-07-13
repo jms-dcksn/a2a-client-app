@@ -15,5 +15,6 @@ export function getDefaultConnection(
     hasToken: false,
     createdAt: now,
     updatedAt: now,
+    discoveryStatus: "not_checked",
   };
 }

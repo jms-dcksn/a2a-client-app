@@ -79,4 +79,45 @@ describe("client state", () => {
     expect(state.selectedConnectionId).toBeUndefined();
     expect(state.selectedSessionId).toBeUndefined();
   });
+
+  it("records deterministic discovery success and failure timestamps", () => {
+    const state: ClientState = {
+      connections: [
+        {
+          id: "agent-1",
+          name: "Agent One",
+          baseUrl: "https://agent.example.com",
+          authMode: "none",
+          hasToken: false,
+          createdAt: "2026-07-09T00:00:00.000Z",
+          updatedAt: "2026-07-09T00:00:00.000Z",
+        },
+      ],
+      sessions: [],
+      messages: [],
+    };
+
+    const discovered = clientReducer(state, {
+      type: "agent-card.saved",
+      connectionId: "agent-1",
+      agentCard: { name: "Agent", skills: [] },
+      checkedAt: "2026-07-10T12:00:00.000Z",
+    });
+
+    expect(discovered.connections[0]).toMatchObject({
+      discoveryStatus: "available",
+      lastCheckedAt: "2026-07-10T12:00:00.000Z",
+    });
+
+    const failed = clientReducer(state, {
+      type: "agent-card.failed",
+      connectionId: "agent-1",
+      checkedAt: "2026-07-10T12:01:00.000Z",
+    });
+
+    expect(failed.connections[0]).toMatchObject({
+      discoveryStatus: "failed",
+      lastCheckedAt: "2026-07-10T12:01:00.000Z",
+    });
+  });
 });

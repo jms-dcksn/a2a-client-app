@@ -28,6 +28,9 @@ describe("local-store", () => {
           hasToken: true,
           createdAt: "2026-07-09T00:00:00.000Z",
           updatedAt: "2026-07-09T00:00:00.000Z",
+          agentCard: undefined,
+          discoveryStatus: "not_checked",
+          lastCheckedAt: undefined,
         },
       ],
       sessions: [
@@ -47,6 +50,9 @@ describe("local-store", () => {
           content: "Hello",
           status: "sent",
           createdAt: "2026-07-09T00:00:00.000Z",
+          a2aTaskId: undefined,
+          a2aContextId: undefined,
+          error: undefined,
         },
       ],
       selectedConnectionId: "agent-1",
@@ -93,6 +99,9 @@ describe("local-store", () => {
         hasToken: true,
         createdAt: "2026-07-09T00:00:00.000Z",
         updatedAt: "2026-07-09T00:00:00.000Z",
+        agentCard: undefined,
+        discoveryStatus: "not_checked",
+        lastCheckedAt: undefined,
       },
     ]);
     expect(JSON.stringify(state)).not.toContain("secret-token");
@@ -131,6 +140,7 @@ describe("local-store", () => {
             hasToken: true,
             createdAt: "2026-07-09T00:00:00.000Z",
             updatedAt: "2026-07-09T00:00:00.000Z",
+            discoveryStatus: "not_checked",
           },
         ],
         sessions: [],
@@ -138,5 +148,60 @@ describe("local-store", () => {
         selectedConnectionId: "agent-1",
       }),
     );
+  });
+
+  it("migrates a stored connection with an agent card to available discovery", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            agentCard: { name: "Agent One", skills: [] },
+          },
+        ],
+        sessions: [],
+        messages: [],
+      }),
+    );
+
+    const loaded = loadClientState(localStorage);
+
+    expect(loaded.connections[0]).toMatchObject({
+      discoveryStatus: "available",
+    });
+  });
+
+  it("migrates a stored connection without an agent card to not checked", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-1",
+            name: "Agent One",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        sessions: [],
+        messages: [],
+      }),
+    );
+
+    const loaded = loadClientState(localStorage);
+
+    expect(loaded.connections[0]).toMatchObject({
+      discoveryStatus: "not_checked",
+    });
   });
 });

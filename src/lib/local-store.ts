@@ -90,6 +90,17 @@ function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
     return undefined;
   }
 
+  const agentCard = sanitizeAgentCard(record.agentCard);
+  const rawDiscoveryStatus = readString(record, "discoveryStatus");
+  const discoveryStatus =
+    rawDiscoveryStatus === "not_checked" ||
+    rawDiscoveryStatus === "available" ||
+    rawDiscoveryStatus === "failed"
+      ? rawDiscoveryStatus
+      : agentCard
+        ? "available"
+        : "not_checked";
+
   return {
     id,
     name,
@@ -98,7 +109,9 @@ function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
     hasToken,
     createdAt,
     updatedAt,
-    agentCard: sanitizeAgentCard(record.agentCard),
+    agentCard,
+    discoveryStatus,
+    lastCheckedAt: readString(record, "lastCheckedAt"),
   };
 }
 
