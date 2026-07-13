@@ -14,6 +14,7 @@ describe("A2A protocol helpers", () => {
       description: "A2A agent backed by UiPath MCP",
       provider: { organization: "UiPath Playground" },
       version: "0.1.0",
+      capabilities: { streaming: true },
       skills: [{ id: "uipath_web_search", name: "UiPath MCP Web Search" }],
       supported_interfaces: [
         {
@@ -28,6 +29,13 @@ describe("A2A protocol helpers", () => {
     expect(card.providerName).toBe("UiPath Playground");
     expect(card.jsonRpcUrl).toBe("https://tidy-log-6164.fly.dev/a2a/jsonrpc");
     expect(card.skills[0].id).toBe("uipath_web_search");
+    expect(card.capabilities?.streaming).toBe(true);
+  });
+
+  it("defaults optional Agent Card capabilities to unsupported", () => {
+    const card = normalizeAgentCard({ name: "Unary Agent", skills: [] });
+
+    expect(card.capabilities).toEqual({ streaming: false });
   });
 
   it("selects the discovered JSON-RPC URL", () => {

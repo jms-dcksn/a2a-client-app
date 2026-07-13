@@ -21,7 +21,7 @@ export class A2AClientError extends Error {
 export interface A2AJsonRpcRequest {
   jsonrpc: "2.0";
   id: string;
-  method: "SendMessage";
+  method: "SendMessage" | "SendStreamingMessage";
   params: {
     message: {
       messageId: string;
@@ -73,6 +73,7 @@ function normalizeSkill(value: unknown): AgentSkillSummary | undefined {
 
 export function normalizeAgentCard(card: unknown): AgentCardSummary {
   const record = asRecord(card);
+  const capabilities = asRecord(record.capabilities);
   const provider = asRecord(record.provider);
   const interfaces = readArray(record, ["supportedInterfaces", "supported_interfaces"]);
   const skills = readArray(record, ["skills"]).map(normalizeSkill).filter((skill): skill is AgentSkillSummary => Boolean(skill));
@@ -102,6 +103,9 @@ export function normalizeAgentCard(card: unknown): AgentCardSummary {
     providerName: readString(provider, ["organization", "name"]),
     version: readString(record, ["version"]),
     skills,
+    capabilities: {
+      streaming: capabilities.streaming === true,
+    },
     jsonRpcUrl,
     httpJsonUrl,
   };
@@ -124,10 +128,31 @@ export function buildSendMessageRequest(input: {
   messageId?: string;
   contextId?: string;
 }): A2AJsonRpcRequest {
+  return buildMessageRequest("SendMessage", input);
+}
+
+export function buildSendStreamingMessageRequest(input: {
+  text: string;
+  requestId?: string;
+  messageId?: string;
+  contextId?: string;
+}): A2AJsonRpcRequest {
+  return buildMessageRequest("SendStreamingMessage", input);
+}
+
+function buildMessageRequest(
+  method: A2AJsonRpcRequest["method"],
+  input: {
+    text: string;
+    requestId?: string;
+    messageId?: string;
+    contextId?: string;
+  },
+): A2AJsonRpcRequest {
   return {
     jsonrpc: "2.0",
     id: input.requestId || crypto.randomUUID(),
-    method: "SendMessage",
+    method,
     params: {
       message: {
         messageId: input.messageId || crypto.randomUUID(),

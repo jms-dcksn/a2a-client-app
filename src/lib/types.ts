@@ -18,6 +18,9 @@ export interface AgentCardSummary {
   providerName?: string;
   version?: string;
   skills: AgentSkillSummary[];
+  capabilities?: {
+    streaming: boolean;
+  };
   jsonRpcUrl?: string;
   httpJsonUrl?: string;
 }

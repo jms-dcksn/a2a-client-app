@@ -1,0 +1,359 @@
+import "server-only";
+
+import {
+  A2AClientError,
+  buildSendMessageRequest,
+  buildSendStreamingMessageRequest,
+  extractAssistantText,
+  normalizeAgentCard,
+  selectJsonRpcUrl,
+} from "@/lib/a2a/protocol";
+import { parseSseStream } from "@/lib/a2a/streaming";
+import type {
+  DelegationEvent,
+  DelegationState,
+  DiscoveredRemoteAgent,
+  RemoteAgentResult,
+} from "@/lib/agent/types";
+import type { ConnectionMetadata } from "@/lib/types";
+import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
+import { getOrchestratorConfig, getServerConfig } from "./env";
+import {
+  isTimeoutError,
+  normalizeBaseUrl,
+  resolveAllowedJsonRpcUrl,
+} from "./http";
+import { readConnectionToken } from "./token-cookies";
+
+type EventHandler = (event: Omit<DelegationEvent, "delegationId">) => void | Promise<void>;
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function readString(record: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function readArray(record: Record<string, unknown>, ...keys: string[]): unknown[] {
+  for (const key of keys) {
+    const value = record[key];
+    if (Array.isArray(value)) {
+      return value;
+    }
+  }
+  return [];
+}
+
+function collectText(value: unknown): string {
+  const record = asRecord(value);
+  return readArray(record, "parts")
+    .map((part) => readString(asRecord(part), "text"))
+    .filter((text): text is string => Boolean(text))
+    .join("\n")
+    .trim();
+}
+
+function mapTaskState(value?: string): DelegationState {
+  const normalized = value?.toLowerCase() || "";
+  if (normalized.includes("submitted")) return "submitted";
+  if (normalized.includes("completed")) return "completed";
+  if (normalized.includes("failed")) return "failed";
+  if (normalized.includes("cancel")) return "canceled";
+  if (normalized.includes("reject")) return "rejected";
+  return "working";
+}
+
+function isTerminalState(
+  state: DelegationState,
+): state is "completed" | "failed" | "canceled" | "rejected" {
+  return ["completed", "failed", "canceled", "rejected"].includes(state);
+}
+
+function combineSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+async function resolveBearerToken(
+  connection: ConnectionMetadata,
+  normalizedBaseUrl: string,
+): Promise<string | undefined> {
+  if (connection.authMode !== "bearer") {
+    return undefined;
+  }
+
+  const config = getServerConfig();
+  if (
+    connection.id === DEFAULT_CONNECTION_ID &&
+    config.defaultAgent.bearerToken &&
+    normalizeBaseUrl(config.defaultAgent.baseUrl) === normalizedBaseUrl
+  ) {
+    return config.defaultAgent.bearerToken;
+  }
+
+  return readConnectionToken(connection.id, normalizedBaseUrl);
+}
+
+export async function discoverRemoteAgent(
+  connection: ConnectionMetadata,
+  signal?: AbortSignal,
+): Promise<DiscoveredRemoteAgent> {
+  const baseUrl = normalizeBaseUrl(connection.baseUrl);
+  const requestSignal = combineSignal(
+    signal,
+    getOrchestratorConfig().remoteTimeoutMs,
+  );
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/.well-known/agent-card.json`, {
+      method: "GET",
+      signal: requestSignal,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
+    if (isTimeoutError(error) || requestSignal.aborted) {
+      throw new A2AClientError("Agent Card discovery timed out", "TIMEOUT", 504);
+    }
+    throw new A2AClientError("Agent Card discovery failed", "DISCOVERY_FAILED", 502);
+  }
+
+  if (!response.ok) {
+    throw new A2AClientError(
+      `Agent Card discovery failed with HTTP ${response.status}`,
+      "DISCOVERY_FAILED",
+      502,
+    );
+  }
+
+  let rawCard: unknown;
+  try {
+    rawCard = await response.json();
+  } catch {
+    throw new A2AClientError("Agent Card returned invalid JSON", "DISCOVERY_FAILED", 502);
+  }
+
+  const card = normalizeAgentCard(rawCard);
+  const jsonRpcUrl = resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card), baseUrl);
+  const bearerToken = await resolveBearerToken(connection, baseUrl);
+  if (connection.authMode === "bearer" && !bearerToken) {
+    throw new A2AClientError(
+      "This agent requires a bearer token",
+      "MISSING_TOKEN",
+      401,
+    );
+  }
+
+  return { connection: { ...connection, baseUrl }, card, jsonRpcUrl, bearerToken };
+}
+
+function baseEvent(
+  agent: DiscoveredRemoteAgent,
+  protocol: "streaming" | "unary",
+): Pick<DelegationEvent, "connectionId" | "agentName" | "protocol"> {
+  return {
+    connectionId: agent.connection.id,
+    agentName: agent.card.name,
+    protocol,
+  };
+}
+
+function parseStreamingEvent(payload: unknown): {
+  state: DelegationState;
+  detail?: string;
+  text?: string;
+  taskId?: string;
+  contextId?: string;
+} {
+  const root = asRecord(payload);
+  const error = asRecord(root.error);
+  const errorMessage = readString(error, "message");
+  if (errorMessage) {
+    throw new A2AClientError(errorMessage, "INVALID_RESPONSE", 502);
+  }
+
+  const result = asRecord(root.result ?? payload);
+  const task = asRecord(result.task);
+  if (Object.keys(task).length > 0) {
+    const status = asRecord(task.status);
+    let text = "";
+    for (const artifact of readArray(task, "artifacts")) {
+      text = collectText(artifact) || text;
+    }
+    return {
+      state: mapTaskState(readString(status, "state")),
+      detail: collectText(status.message),
+      text: text || undefined,
+      taskId: readString(task, "id", "taskId", "task_id"),
+      contextId: readString(task, "contextId", "context_id"),
+    };
+  }
+
+  const statusUpdate = asRecord(result.statusUpdate ?? result.status_update);
+  if (Object.keys(statusUpdate).length > 0) {
+    const status = asRecord(statusUpdate.status);
+    return {
+      state: mapTaskState(readString(status, "state")),
+      detail: collectText(status.message),
+      taskId: readString(statusUpdate, "taskId", "task_id"),
+      contextId: readString(statusUpdate, "contextId", "context_id"),
+    };
+  }
+
+  const artifactUpdate = asRecord(result.artifactUpdate ?? result.artifact_update);
+  if (Object.keys(artifactUpdate).length > 0) {
+    const text = collectText(artifactUpdate.artifact);
+    return {
+      state: "artifact",
+      detail: text || undefined,
+      text: text || undefined,
+      taskId: readString(artifactUpdate, "taskId", "task_id"),
+      contextId: readString(artifactUpdate, "contextId", "context_id"),
+    };
+  }
+
+  const message = asRecord(result.message);
+  if (Object.keys(message).length > 0) {
+    return {
+      state: "completed",
+      text: collectText(message) || undefined,
+      contextId: readString(message, "contextId", "context_id"),
+    };
+  }
+
+  throw new A2AClientError("A2A stream returned an unknown event", "INVALID_RESPONSE", 502);
+}
+
+export async function sendRemoteTask(input: {
+  agent: DiscoveredRemoteAgent;
+  task: string;
+  contextId?: string;
+  signal?: AbortSignal;
+  onEvent: EventHandler;
+}): Promise<RemoteAgentResult> {
+  const { agent } = input;
+  const streaming = agent.card.capabilities?.streaming === true;
+  const protocol = streaming ? "streaming" : "unary";
+  const signal = combineSignal(
+    input.signal,
+    getOrchestratorConfig().remoteTimeoutMs,
+  );
+  const request = streaming
+    ? buildSendStreamingMessageRequest({ text: input.task, contextId: input.contextId })
+    : buildSendMessageRequest({ text: input.task, contextId: input.contextId });
+
+  if (!streaming) {
+    await input.onEvent({ ...baseEvent(agent, protocol), state: "waiting" });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(agent.jsonRpcUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "A2A-Version": "1.0",
+        ...(streaming ? { Accept: "text/event-stream" } : {}),
+        ...(agent.bearerToken
+          ? { Authorization: `Bearer ${agent.bearerToken}` }
+          : {}),
+      },
+      body: JSON.stringify(request),
+      signal,
+    });
+  } catch (error) {
+    if (input.signal?.aborted) {
+      throw input.signal.reason;
+    }
+    if (isTimeoutError(error) || signal.aborted) {
+      throw new A2AClientError("Agent request timed out", "TIMEOUT", 504);
+    }
+    throw error;
+  }
+
+  if (response.status === 401) {
+    throw new A2AClientError(
+      "The bearer token was rejected by the agent",
+      "UNAUTHORIZED",
+      401,
+    );
+  }
+  if (!response.ok) {
+    throw new A2AClientError(
+      `A2A request failed with HTTP ${response.status}`,
+      "NETWORK",
+      502,
+    );
+  }
+
+  if (!streaming) {
+    const result = extractAssistantText(await response.json());
+    await input.onEvent({
+      ...baseEvent(agent, protocol),
+      state: "completed",
+      remoteText: result.text,
+      taskId: result.taskId,
+      contextId: result.contextId,
+    });
+    return {
+      ...result,
+      terminalState: "completed",
+      protocol,
+    };
+  }
+
+  if (!response.body) {
+    throw new A2AClientError("A2A stream did not include a body", "INVALID_RESPONSE", 502);
+  }
+
+  let latestText = "";
+  let taskId: string | undefined;
+  let contextId: string | undefined;
+  let terminalState: RemoteAgentResult["terminalState"] | undefined;
+
+  await parseSseStream(
+    response.body,
+    async (payload) => {
+      const event = parseStreamingEvent(payload);
+      latestText = event.text || latestText;
+      taskId = event.taskId || taskId;
+      contextId = event.contextId || contextId;
+      if (isTerminalState(event.state)) {
+        terminalState = event.state;
+      }
+      await input.onEvent({
+        ...baseEvent(agent, protocol),
+        state: event.state,
+        detail: event.detail,
+        remoteText: event.text,
+        taskId,
+        contextId,
+      });
+    },
+    signal,
+  );
+
+  if (!terminalState) {
+    throw new A2AClientError("A2A stream ended before a terminal state", "INVALID_RESPONSE", 502);
+  }
+  if (!latestText && terminalState === "completed") {
+    throw new A2AClientError("A2A response did not include assistant text", "INVALID_RESPONSE");
+  }
+
+  return {
+    text: latestText,
+    taskId,
+    contextId,
+    terminalState,
+    protocol,
+  };
+}

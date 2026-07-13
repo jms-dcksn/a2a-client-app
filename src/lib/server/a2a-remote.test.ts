@@ -1,0 +1,294 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ConnectionMetadata } from "@/lib/types";
+
+const mocks = vi.hoisted(() => ({
+  getServerConfig: vi.fn(),
+  readConnectionToken: vi.fn(),
+}));
+
+vi.mock("@/lib/server/env", () => ({
+  getOrchestratorConfig: () => ({ remoteTimeoutMs: 120_000 }),
+  getServerConfig: mocks.getServerConfig,
+}));
+
+vi.mock("@/lib/server/token-cookies", () => ({
+  readConnectionToken: mocks.readConnectionToken,
+}));
+
+import { discoverRemoteAgent, sendRemoteTask } from "./a2a-remote";
+
+function connection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
+  return {
+    id: "conn-1",
+    name: "Research Agent",
+    baseUrl: "https://agent.example.com",
+    authMode: "bearer",
+    hasToken: true,
+    createdAt: "2026-07-13T00:00:00.000Z",
+    updatedAt: "2026-07-13T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function sseResponse(events: unknown[]): Response {
+  const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+  return new Response(body, {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream" },
+  });
+}
+
+describe("A2A remote transport", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    mocks.getServerConfig.mockReturnValue({
+      defaultAgent: {
+        id: "default-agent",
+        baseUrl: "https://default.example.com",
+      },
+    });
+    mocks.readConnectionToken.mockResolvedValue("remote-secret");
+  });
+
+  it("discovers a fresh same-origin card and resolves its server token", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          name: "Fresh Agent",
+          capabilities: { streaming: true },
+          skills: [{ id: "research", name: "Research" }],
+          supportedInterfaces: [
+            {
+              protocolBinding: "JSONRPC",
+              url: "https://agent.example.com/custom-rpc",
+            },
+          ],
+        }),
+      ),
+    );
+
+    const agent = await discoverRemoteAgent(connection());
+
+    expect(agent.card.name).toBe("Fresh Agent");
+    expect(agent.card.capabilities?.streaming).toBe(true);
+    expect(agent.jsonRpcUrl).toBe("https://agent.example.com/custom-rpc");
+    expect(agent.bearerToken).toBe("remote-secret");
+    expect(mocks.readConnectionToken).toHaveBeenCalledWith(
+      "conn-1",
+      "https://agent.example.com",
+    );
+  });
+
+  it("rejects a discovered JSON-RPC interface on another origin", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          name: "Injected Agent",
+          skills: [],
+          supportedInterfaces: [
+            { protocolBinding: "JSONRPC", url: "https://evil.example.com/rpc" },
+          ],
+        }),
+      ),
+    );
+
+    await expect(discoverRemoteAgent(connection())).rejects.toThrow(
+      "Discovered JSON-RPC URL origin must match",
+    );
+  });
+
+  it("uses SendStreamingMessage and emits genuine A2A progress", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      sseResponse([
+        {
+          result: {
+            task: {
+              id: "task-1",
+              contextId: "context-1",
+              status: { state: "TASK_STATE_SUBMITTED" },
+            },
+          },
+        },
+        {
+          result: {
+            statusUpdate: {
+              taskId: "task-1",
+              contextId: "context-1",
+              status: {
+                state: "TASK_STATE_WORKING",
+                message: { parts: [{ text: "Searching sources" }] },
+              },
+              final: false,
+            },
+          },
+        },
+        {
+          result: {
+            artifactUpdate: {
+              taskId: "task-1",
+              contextId: "context-1",
+              artifact: { parts: [{ text: "Final remote answer" }] },
+              lastChunk: true,
+            },
+          },
+        },
+        {
+          result: {
+            statusUpdate: {
+              taskId: "task-1",
+              contextId: "context-1",
+              status: { state: "TASK_STATE_COMPLETED" },
+              final: true,
+            },
+          },
+        },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onEvent = vi.fn();
+
+    const result = await sendRemoteTask({
+      agent: {
+        connection: connection(),
+        card: {
+          name: "Research Agent",
+          skills: [],
+          capabilities: { streaming: true },
+          jsonRpcUrl: "https://agent.example.com/rpc",
+        },
+        jsonRpcUrl: "https://agent.example.com/rpc",
+        bearerToken: "remote-secret",
+      },
+      task: "Research A2A streaming",
+      contextId: "existing-context",
+      onEvent,
+    });
+
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request).toMatchObject({
+      method: "SendStreamingMessage",
+      params: { message: { contextId: "existing-context" } },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://agent.example.com/rpc",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Accept: "text/event-stream",
+          Authorization: "Bearer remote-secret",
+          "A2A-Version": "1.0",
+        }),
+      }),
+    );
+    expect(onEvent.mock.calls.map(([event]) => event.state)).toEqual([
+      "submitted",
+      "working",
+      "artifact",
+      "completed",
+    ]);
+    expect(result).toEqual({
+      text: "Final remote answer",
+      taskId: "task-1",
+      contextId: "context-1",
+      terminalState: "completed",
+      protocol: "streaming",
+    });
+  });
+
+  it("uses unary SendMessage without fabricated remote progress", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        result: {
+          task: {
+            id: "task-unary",
+            contextId: "context-unary",
+            artifacts: [{ parts: [{ text: "Unary answer" }] }],
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onEvent = vi.fn();
+
+    const result = await sendRemoteTask({
+      agent: {
+        connection: connection({ authMode: "none", hasToken: false }),
+        card: {
+          name: "Unary Agent",
+          skills: [],
+          capabilities: { streaming: false },
+          jsonRpcUrl: "https://agent.example.com/rpc",
+        },
+        jsonRpcUrl: "https://agent.example.com/rpc",
+      },
+      task: "Answer directly",
+      onEvent,
+    });
+
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.method).toBe("SendMessage");
+    expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty("Authorization");
+    expect(onEvent.mock.calls.map(([event]) => event.state)).toEqual([
+      "waiting",
+      "completed",
+    ]);
+    expect(result).toMatchObject({
+      text: "Unary answer",
+      taskId: "task-unary",
+      contextId: "context-unary",
+      protocol: "unary",
+    });
+  });
+
+  it("maps a rejected bearer token to UNAUTHORIZED", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    await expect(
+      sendRemoteTask({
+        agent: {
+          connection: connection(),
+          card: {
+            name: "Agent",
+            skills: [],
+            capabilities: { streaming: false },
+            jsonRpcUrl: "https://agent.example.com/rpc",
+          },
+          jsonRpcUrl: "https://agent.example.com/rpc",
+          bearerToken: "bad-token",
+        },
+        task: "Fail",
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("propagates caller cancellation to fetch", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn((_url, init: RequestInit) => {
+      controller.abort(new DOMException("Stopped", "AbortError"));
+      return Promise.reject(init.signal?.reason);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      sendRemoteTask({
+        agent: {
+          connection: connection({ authMode: "none", hasToken: false }),
+          card: {
+            name: "Agent",
+            skills: [],
+            capabilities: { streaming: false },
+            jsonRpcUrl: "https://agent.example.com/rpc",
+          },
+          jsonRpcUrl: "https://agent.example.com/rpc",
+        },
+        task: "Stop",
+        signal: controller.signal,
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});

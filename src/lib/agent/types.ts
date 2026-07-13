@@ -1,0 +1,59 @@
+import type { UIMessage } from "ai";
+import type { AgentCardSummary, ConnectionMetadata } from "@/lib/types";
+
+export type DelegationState =
+  | "discovery_failed"
+  | "delegated"
+  | "waiting"
+  | "submitted"
+  | "working"
+  | "artifact"
+  | "completed"
+  | "failed"
+  | "canceled"
+  | "rejected"
+  | "interrupted";
+
+export interface DelegationEvent {
+  connectionId: string;
+  agentName: string;
+  delegationId: string;
+  state: DelegationState;
+  detail?: string;
+  taskId?: string;
+  contextId?: string;
+  skillId?: string;
+  remoteText?: string;
+  protocol?: "streaming" | "unary";
+  errorCode?: string;
+}
+
+export interface AgentDataParts extends Record<string, unknown> {
+  delegation: DelegationEvent;
+}
+
+export type AgentUIMessage = UIMessage<unknown, AgentDataParts>;
+
+export type RemoteContextMap = Record<string, string>;
+
+export interface AgentChatRequest {
+  sessionId: string;
+  messages: AgentUIMessage[];
+  connections: ConnectionMetadata[];
+  remoteContexts?: RemoteContextMap;
+}
+
+export interface DiscoveredRemoteAgent {
+  connection: ConnectionMetadata;
+  card: AgentCardSummary;
+  jsonRpcUrl: string;
+  bearerToken?: string;
+}
+
+export interface RemoteAgentResult {
+  text: string;
+  taskId?: string;
+  contextId?: string;
+  terminalState: "completed" | "failed" | "canceled" | "rejected";
+  protocol: "streaming" | "unary";
+}

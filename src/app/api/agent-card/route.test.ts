@@ -54,6 +54,7 @@ describe("POST /api/agent-card", () => {
         jsonRpcUrl: "https://agent.example.com/rpc",
         httpJsonUrl: undefined,
         skills: [{ id: "forecast", name: "Forecast", description: undefined }],
+        capabilities: { streaming: false },
       },
       rawAgentCard: {
         name: "Weather Agent",
