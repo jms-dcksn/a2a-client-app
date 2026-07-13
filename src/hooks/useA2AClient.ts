@@ -25,6 +25,9 @@ const INITIAL_STATE: ClientState = {
   connections: [],
   sessions: [],
   messages: [],
+  chatMode: "direct",
+  agentSessions: [],
+  agentMessages: {},
 };
 
 function findLatestContextId(

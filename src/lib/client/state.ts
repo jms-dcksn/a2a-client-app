@@ -1,4 +1,5 @@
 import type {
+  AgentSession,
   AgentCardSummary,
   ChatMessage,
   ClientState,
@@ -6,6 +7,7 @@ import type {
   RawAgentCard,
   Session,
 } from "@/lib/types";
+import type { AgentUIMessage } from "@/lib/agent/types";
 
 export type ClientAction =
   | { type: "state.loaded"; state: ClientState }
@@ -23,7 +25,16 @@ export type ClientAction =
   | { type: "session.created"; session: Session }
   | { type: "session.selected"; sessionId: string }
   | { type: "message.added"; message: ChatMessage }
-  | { type: "message.updated"; message: ChatMessage };
+  | { type: "message.updated"; message: ChatMessage }
+  | { type: "chat-mode.changed"; mode: "direct" | "agent" }
+  | { type: "agent-session.created"; session: AgentSession }
+  | { type: "agent-session.selected"; sessionId: string }
+  | { type: "agent-session.deleted"; sessionId: string }
+  | {
+      type: "agent-messages.saved";
+      sessionId: string;
+      messages: AgentUIMessage[];
+    };
 
 export function createSessionTitle(message: string): string {
   const cleaned = message.trim().replace(/\s+/g, " ");
@@ -123,6 +134,50 @@ export function clientReducer(state: ClientState, action: ClientAction): ClientS
         ...state,
         messages: state.messages.map((message) =>
           message.id === action.message.id ? action.message : message,
+        ),
+      };
+    case "chat-mode.changed":
+      return { ...state, chatMode: action.mode };
+    case "agent-session.created":
+      return {
+        ...state,
+        agentSessions: [
+          action.session,
+          ...(state.agentSessions || []).filter(
+            (session) => session.id !== action.session.id,
+          ),
+        ],
+        selectedAgentSessionId: action.session.id,
+      };
+    case "agent-session.selected":
+      return { ...state, selectedAgentSessionId: action.sessionId };
+    case "agent-session.deleted": {
+      const agentSessions = (state.agentSessions || []).filter(
+        (session) => session.id !== action.sessionId,
+      );
+      const agentMessages = { ...(state.agentMessages || {}) };
+      delete agentMessages[action.sessionId];
+      return {
+        ...state,
+        agentSessions,
+        agentMessages,
+        selectedAgentSessionId:
+          state.selectedAgentSessionId === action.sessionId
+            ? agentSessions[0]?.id
+            : state.selectedAgentSessionId,
+      };
+    }
+    case "agent-messages.saved":
+      return {
+        ...state,
+        agentMessages: {
+          ...(state.agentMessages || {}),
+          [action.sessionId]: action.messages,
+        },
+        agentSessions: (state.agentSessions || []).map((session) =>
+          session.id === action.sessionId
+            ? { ...session, updatedAt: new Date().toISOString() }
+            : session,
         ),
       };
     default:

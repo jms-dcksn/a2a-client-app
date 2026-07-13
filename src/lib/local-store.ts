@@ -1,5 +1,11 @@
 import { getDefaultConnection } from "./defaults";
 import type {
+  AgentUIMessage,
+  DelegationEvent,
+  DelegationState,
+} from "./agent/types";
+import type {
+  AgentSession,
   AgentCardSummary,
   AgentSkillSummary,
   ChatMessage,
@@ -17,7 +23,30 @@ const EMPTY_STATE: ClientState = {
   messages: [],
   selectedConnectionId: undefined,
   selectedSessionId: undefined,
+  chatMode: "direct",
+  agentSessions: [],
+  agentMessages: {},
+  selectedAgentSessionId: undefined,
 };
+
+const AGENT_SESSION_LIMIT = 50;
+const AGENT_MESSAGE_LIMIT = 500;
+const AGENT_PART_LIMIT = 100;
+const TEXT_LIMIT = 20_000;
+const SENSITIVE_KEY = /authorization|cookie|token|secret|api[_-]?key/i;
+const DELEGATION_STATES = new Set<DelegationState>([
+  "discovery_failed",
+  "delegated",
+  "waiting",
+  "submitted",
+  "working",
+  "artifact",
+  "completed",
+  "failed",
+  "canceled",
+  "rejected",
+  "interrupted",
+]);
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -65,9 +94,183 @@ function sanitizeAgentCard(value: unknown): AgentCardSummary | undefined {
           .map(sanitizeSkill)
           .filter((skill): skill is NonNullable<ReturnType<typeof sanitizeSkill>> => Boolean(skill))
       : [],
+    capabilities: {
+      streaming: asRecord(record.capabilities).streaming === true,
+    },
     jsonRpcUrl: readString(record, "jsonRpcUrl"),
     httpJsonUrl: readString(record, "httpJsonUrl"),
   };
+}
+
+function sanitizeAgentSession(value: unknown): AgentSession | undefined {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const title = readString(record, "title");
+  const createdAt = readString(record, "createdAt");
+  const updatedAt = readString(record, "updatedAt");
+  if (!id || !title || !createdAt || !updatedAt) {
+    return undefined;
+  }
+  return {
+    id: id.slice(0, 200),
+    title: title.slice(0, 200),
+    createdAt,
+    updatedAt,
+  };
+}
+
+function sanitizeJsonValue(value: unknown, depth = 0): unknown {
+  if (depth > 5) {
+    return undefined;
+  }
+  if (typeof value === "string") {
+    return value.slice(0, TEXT_LIMIT);
+  }
+  if (typeof value === "number" || typeof value === "boolean" || value === null) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value
+      .slice(0, 50)
+      .map((item) => sanitizeJsonValue(item, depth + 1))
+      .filter((item) => item !== undefined);
+  }
+  if (value && typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value).slice(0, 50)) {
+      if (SENSITIVE_KEY.test(key)) {
+        continue;
+      }
+      const sanitized = sanitizeJsonValue(item, depth + 1);
+      if (sanitized !== undefined) {
+        result[key.slice(0, 100)] = sanitized;
+      }
+    }
+    return result;
+  }
+  return undefined;
+}
+
+function sanitizeDelegation(value: unknown): DelegationEvent | undefined {
+  const record = asRecord(value);
+  const delegationId = readString(record, "delegationId");
+  const connectionId = readString(record, "connectionId");
+  const agentName = readString(record, "agentName");
+  const state = readString(record, "state") as DelegationState | undefined;
+  if (
+    !delegationId ||
+    !connectionId ||
+    !agentName ||
+    !state ||
+    !DELEGATION_STATES.has(state)
+  ) {
+    return undefined;
+  }
+
+  const protocol = readString(record, "protocol");
+  return {
+    delegationId: delegationId.slice(0, 200),
+    connectionId: connectionId.slice(0, 200),
+    agentName: agentName.slice(0, 200),
+    state,
+    detail: readString(record, "detail")?.slice(0, TEXT_LIMIT),
+    taskId: readString(record, "taskId")?.slice(0, 500),
+    contextId: readString(record, "contextId")?.slice(0, 500),
+    skillId: readString(record, "skillId")?.slice(0, 160),
+    remoteText: readString(record, "remoteText")?.slice(0, TEXT_LIMIT),
+    protocol: protocol === "streaming" || protocol === "unary"
+      ? protocol
+      : undefined,
+    errorCode: readString(record, "errorCode")?.slice(0, 100),
+  };
+}
+
+function sanitizeAgentPart(value: unknown): AgentUIMessage["parts"][number] | undefined {
+  const record = asRecord(value);
+  const type = readString(record, "type");
+  if (type === "text") {
+    const text = readString(record, "text");
+    return text === undefined ? undefined : { type: "text", text: text.slice(0, TEXT_LIMIT) };
+  }
+  if (type === "step-start") {
+    return { type: "step-start" };
+  }
+  if (type === "data-delegation") {
+    const data = sanitizeDelegation(record.data);
+    if (!data) {
+      return undefined;
+    }
+    return {
+      type: "data-delegation",
+      id: readString(record, "id")?.slice(0, 200),
+      data,
+    };
+  }
+  if (type?.startsWith("tool-")) {
+    const toolCallId = readString(record, "toolCallId");
+    const state = readString(record, "state");
+    if (!toolCallId || !state) {
+      return undefined;
+    }
+    const part: Record<string, unknown> = {
+      type: type.slice(0, 120),
+      toolCallId: toolCallId.slice(0, 200),
+      state: state.slice(0, 80),
+    };
+    for (const key of ["input", "output"] as const) {
+      const sanitized = sanitizeJsonValue(record[key]);
+      if (sanitized !== undefined) {
+        part[key] = sanitized;
+      }
+    }
+    const errorText = readString(record, "errorText");
+    if (errorText) {
+      part.errorText = errorText.slice(0, TEXT_LIMIT);
+    }
+    return part as AgentUIMessage["parts"][number];
+  }
+  return undefined;
+}
+
+function sanitizeAgentMessage(value: unknown): AgentUIMessage | undefined {
+  const record = asRecord(value);
+  const id = readString(record, "id");
+  const role = readString(record, "role");
+  if (!id || (role !== "user" && role !== "assistant" && role !== "system")) {
+    return undefined;
+  }
+  const parts = Array.isArray(record.parts)
+    ? record.parts
+        .slice(0, AGENT_PART_LIMIT)
+        .map(sanitizeAgentPart)
+        .filter((part): part is NonNullable<typeof part> => Boolean(part))
+    : [];
+  if (parts.length === 0) {
+    return undefined;
+  }
+  return { id: id.slice(0, 200), role, parts };
+}
+
+function sanitizeAgentMessages(
+  value: unknown,
+  sessions: AgentSession[],
+): Record<string, AgentUIMessage[]> {
+  const record = asRecord(value);
+  const sessionIds = new Set(sessions.map((session) => session.id));
+  const messages: Record<string, AgentUIMessage[]> = {};
+  let remaining = AGENT_MESSAGE_LIMIT;
+  for (const [sessionId, rawMessages] of Object.entries(record)) {
+    if (!sessionIds.has(sessionId) || !Array.isArray(rawMessages) || remaining <= 0) {
+      continue;
+    }
+    const sanitized = rawMessages
+      .slice(0, remaining)
+      .map(sanitizeAgentMessage)
+      .filter((message): message is AgentUIMessage => Boolean(message));
+    messages[sessionId] = sanitized;
+    remaining -= sanitized.length;
+  }
+  return messages;
 }
 
 function sanitizeRawAgentCard(value: unknown): RawAgentCard | undefined {
@@ -219,6 +422,13 @@ function sanitizeClientState(
         ? mergeRuntimeDefault(connections, defaultConnection)
         : connections
       : [defaultConnection];
+  const agentSessions = Array.isArray(parsed.agentSessions)
+    ? parsed.agentSessions
+        .slice(0, AGENT_SESSION_LIMIT)
+        .map(sanitizeAgentSession)
+        .filter((session): session is AgentSession => Boolean(session))
+    : [];
+  const selectedAgentSessionId = readString(parsed, "selectedAgentSessionId");
 
   return {
     connections: safeConnections,
@@ -241,6 +451,14 @@ function sanitizeClientState(
     selectedConnectionId:
       readString(parsed, "selectedConnectionId") ?? safeConnections[0]?.id,
     selectedSessionId: readString(parsed, "selectedSessionId"),
+    chatMode: readString(parsed, "chatMode") === "agent" ? "agent" : "direct",
+    agentSessions,
+    agentMessages: sanitizeAgentMessages(parsed.agentMessages, agentSessions),
+    selectedAgentSessionId: agentSessions.some(
+      (session) => session.id === selectedAgentSessionId,
+    )
+      ? selectedAgentSessionId
+      : agentSessions[0]?.id,
   };
 }
 

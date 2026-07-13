@@ -54,6 +54,15 @@ export interface Session {
   updatedAt: string;
 }
 
+export type ChatMode = "direct" | "agent";
+
+export interface AgentSession {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
@@ -73,6 +82,10 @@ export interface ClientState {
   messages: ChatMessage[];
   selectedConnectionId?: string;
   selectedSessionId?: string;
+  chatMode?: ChatMode;
+  agentSessions?: AgentSession[];
+  agentMessages?: Record<string, import("@/lib/agent/types").AgentUIMessage[]>;
+  selectedAgentSessionId?: string;
 }
 
 export interface ConnectionInput {

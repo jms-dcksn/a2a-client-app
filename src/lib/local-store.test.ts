@@ -15,6 +15,127 @@ describe("local-store", () => {
     expect(state.sessions).toEqual([]);
     expect(state.messages).toEqual([]);
     expect(state.selectedConnectionId).toBe("default-uipath-web-search-agent");
+    expect(state.chatMode).toBe("direct");
+    expect(state.agentSessions).toEqual([]);
+    expect(state.agentMessages).toEqual({});
+  });
+
+  it("round-trips sanitized agent sessions and message parts", () => {
+    const state = loadClientState(localStorage);
+    state.chatMode = "agent";
+    state.agentSessions = [
+      {
+        id: "agent-session-1",
+        title: "Research request",
+        createdAt: "2026-07-13T00:00:00.000Z",
+        updatedAt: "2026-07-13T00:01:00.000Z",
+      },
+    ];
+    state.selectedAgentSessionId = "agent-session-1";
+    state.agentMessages = {
+      "agent-session-1": [
+        { id: "user-1", role: "user", parts: [{ type: "text", text: "Research this" }] },
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [
+            {
+              type: "data-delegation",
+              id: "call-1",
+              data: {
+                delegationId: "call-1",
+                connectionId: "conn-1",
+                agentName: "Research Agent",
+                state: "completed",
+                taskId: "task-1",
+                contextId: "context-1",
+                remoteText: "Remote answer",
+                protocol: "streaming",
+              },
+            },
+            { type: "text", text: "Synthesized answer" },
+          ],
+        },
+      ],
+    };
+
+    saveClientState(localStorage, state);
+
+    expect(loadClientState(localStorage)).toMatchObject({
+      chatMode: "agent",
+      selectedAgentSessionId: "agent-session-1",
+      agentSessions: state.agentSessions,
+      agentMessages: state.agentMessages,
+    });
+  });
+
+  it("drops unsafe and malformed agent message data", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [],
+        sessions: [],
+        messages: [],
+        chatMode: "agent",
+        agentSessions: [
+          {
+            id: "agent-session-1",
+            title: "Agent chat",
+            createdAt: "2026-07-13T00:00:00.000Z",
+            updatedAt: "2026-07-13T00:00:00.000Z",
+          },
+        ],
+        selectedAgentSessionId: "agent-session-1",
+        agentMessages: {
+          "agent-session-1": [
+            {
+              id: "assistant-1",
+              role: "assistant",
+              parts: [
+                { type: "text", text: "X".repeat(25_000) },
+                {
+                  type: "data-delegation",
+                  id: "call-1",
+                  data: {
+                    delegationId: "call-1",
+                    connectionId: "conn-1",
+                    agentName: "Agent",
+                    state: "completed",
+                    contextId: "context-1",
+                    authorization: "Bearer secret-value",
+                    cookie: "secret-cookie",
+                  },
+                },
+                {
+                  type: "tool-delegate_agent",
+                  toolCallId: "call-1",
+                  state: "output-available",
+                  input: { task: "Research", apiKey: "secret-key" },
+                  output: { text: "Safe", bearerToken: "secret-token" },
+                },
+                { type: "data-injected", data: { secret: "bad" } },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    const state = loadClientState(localStorage);
+    const serialized = JSON.stringify(state.agentMessages);
+
+    expect(state.agentMessages?.["agent-session-1"][0].parts[0]).toEqual({
+      type: "text",
+      text: "X".repeat(20_000),
+    });
+    expect(serialized).toContain("context-1");
+    expect(serialized).toContain("Research");
+    expect(serialized).toContain("Safe");
+    expect(serialized).not.toContain("secret-value");
+    expect(serialized).not.toContain("secret-cookie");
+    expect(serialized).not.toContain("secret-key");
+    expect(serialized).not.toContain("secret-token");
+    expect(serialized).not.toContain("data-injected");
   });
 
   it("round-trips non-secret client state", () => {
@@ -59,10 +180,15 @@ describe("local-store", () => {
           a2aTaskId: undefined,
           a2aContextId: undefined,
           error: undefined,
+          errorCode: undefined,
         },
       ],
       selectedConnectionId: "agent-1",
       selectedSessionId: "session-1",
+      chatMode: "direct",
+      agentSessions: [],
+      agentMessages: {},
+      selectedAgentSessionId: undefined,
     };
 
     saveClientState(localStorage, state);
@@ -91,6 +217,9 @@ describe("local-store", () => {
         sessions: [],
         messages: [],
         selectedConnectionId: "agent-1",
+        chatMode: "direct",
+        agentSessions: [],
+        agentMessages: {},
       }),
     );
 
@@ -152,6 +281,9 @@ describe("local-store", () => {
         sessions: [],
         messages: [],
         selectedConnectionId: "agent-1",
+        chatMode: "direct",
+        agentSessions: [],
+        agentMessages: {},
       }),
     );
   });

@@ -122,4 +122,80 @@ describe("client state", () => {
       lastCheckedAt: "2026-07-10T12:01:00.000Z",
     });
   });
+
+  it("keeps agent mode and agent sessions separate from direct selection", () => {
+    const directState: ClientState = {
+      ...baseState,
+      chatMode: "direct",
+      selectedConnectionId: "agent-1",
+      selectedSessionId: "direct-session",
+      agentSessions: [],
+      agentMessages: {},
+    };
+    const agentSession = {
+      id: "agent-session-1",
+      title: "Front-end research",
+      createdAt: "2026-07-13T00:00:00.000Z",
+      updatedAt: "2026-07-13T00:00:00.000Z",
+    };
+
+    const withSession = clientReducer(directState, {
+      type: "agent-session.created",
+      session: agentSession,
+    });
+    const enabled = clientReducer(withSession, {
+      type: "chat-mode.changed",
+      mode: "agent",
+    });
+    const disabled = clientReducer(enabled, {
+      type: "chat-mode.changed",
+      mode: "direct",
+    });
+
+    expect(enabled).toMatchObject({
+      chatMode: "agent",
+      selectedAgentSessionId: "agent-session-1",
+      selectedConnectionId: "agent-1",
+      selectedSessionId: "direct-session",
+    });
+    expect(disabled).toMatchObject({
+      chatMode: "direct",
+      selectedConnectionId: "agent-1",
+      selectedSessionId: "direct-session",
+    });
+  });
+
+  it("saves and deletes messages with their agent session", () => {
+    const state: ClientState = {
+      ...baseState,
+      agentSessions: [
+        {
+          id: "agent-session-1",
+          title: "Agent chat",
+          createdAt: "2026-07-13T00:00:00.000Z",
+          updatedAt: "2026-07-13T00:00:00.000Z",
+        },
+      ],
+      selectedAgentSessionId: "agent-session-1",
+      agentMessages: {},
+    };
+    const messages = [
+      { id: "user-1", role: "user" as const, parts: [{ type: "text" as const, text: "Hi" }] },
+    ];
+
+    const saved = clientReducer(state, {
+      type: "agent-messages.saved",
+      sessionId: "agent-session-1",
+      messages,
+    });
+    const deleted = clientReducer(saved, {
+      type: "agent-session.deleted",
+      sessionId: "agent-session-1",
+    });
+
+    expect(saved.agentMessages?.["agent-session-1"]).toEqual(messages);
+    expect(deleted.agentSessions).toEqual([]);
+    expect(deleted.agentMessages).toEqual({});
+    expect(deleted.selectedAgentSessionId).toBeUndefined();
+  });
 });
