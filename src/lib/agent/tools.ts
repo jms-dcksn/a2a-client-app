@@ -1,0 +1,136 @@
+import {
+  tool,
+  type ToolSet,
+  type UIMessageStreamWriter,
+} from "ai";
+import { z } from "zod";
+import { A2AClientError } from "@/lib/a2a/protocol";
+import { sendRemoteTask } from "@/lib/server/a2a-remote";
+import { createToolName, describeRemoteAgentTool } from "./catalog";
+import type {
+  AgentUIMessage,
+  DelegationEvent,
+  DiscoveredRemoteAgent,
+  RemoteContextMap,
+} from "./types";
+
+function sanitizeError(error: unknown): { code: string; message: string } {
+  const code = error instanceof A2AClientError
+    ? error.code
+    : typeof asRecord(error).code === "string"
+      ? String(asRecord(error).code)
+      : "DELEGATION_FAILED";
+  const rawMessage = error instanceof Error ? error.message : "Remote delegation failed";
+  const message = rawMessage
+    .replace(/(Authorization:\s*Bearer)\s+\S+/gi, "$1 [redacted]")
+    .replace(/Bearer\s+(?=[A-Za-z0-9_-]{12,})\S+/g, "Bearer [redacted]")
+    .slice(0, 500);
+  return { code, message };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function writeDelegation(
+  writer: UIMessageStreamWriter<AgentUIMessage>,
+  id: string,
+  event: DelegationEvent,
+): void {
+  writer.write({
+    type: "data-delegation",
+    id,
+    data: event,
+  });
+}
+
+export function createRemoteAgentTools(options: {
+  agents: DiscoveredRemoteAgent[];
+  contexts: RemoteContextMap;
+  writer: UIMessageStreamWriter<AgentUIMessage>;
+  maxDelegations: number;
+  signal?: AbortSignal;
+}): ToolSet {
+  const tools: ToolSet = {};
+  const usedNames = new Set<string>();
+  let delegationCount = 0;
+
+  for (const agent of options.agents) {
+    const name = createToolName(
+      agent.connection.id,
+      agent.card.name,
+      usedNames,
+    );
+    tools[name] = tool({
+      description: describeRemoteAgentTool(agent),
+      inputSchema: z.object({
+        task: z.string().trim().min(1).max(4_000),
+        skillId: z.string().trim().max(160).optional(),
+      }),
+      execute: async ({ task, skillId }, execution) => {
+        if (delegationCount >= options.maxDelegations) {
+          return {
+            ok: false,
+            code: "DELEGATION_LIMIT",
+            message: `This turn is limited to ${options.maxDelegations} remote delegations`,
+          };
+        }
+        delegationCount += 1;
+
+        const delegationId = execution.toolCallId;
+        const common = {
+          connectionId: agent.connection.id,
+          agentName: agent.card.name,
+          delegationId,
+          skillId,
+        };
+        writeDelegation(options.writer, delegationId, {
+          ...common,
+          state: "delegated",
+          detail: task,
+          protocol: agent.card.capabilities?.streaming === true
+            ? "streaming"
+            : "unary",
+        });
+
+        try {
+          const result = await sendRemoteTask({
+            agent,
+            task,
+            contextId: options.contexts[agent.connection.id],
+            signal: options.signal || execution.abortSignal,
+            onEvent: (event) => {
+              writeDelegation(options.writer, delegationId, {
+                ...event,
+                delegationId,
+                skillId,
+              });
+            },
+          });
+          return {
+            ok: true,
+            agentName: agent.card.name,
+            connectionId: agent.connection.id,
+            ...result,
+          };
+        } catch (error) {
+          const failure = sanitizeError(error);
+          writeDelegation(options.writer, delegationId, {
+            ...common,
+            state: "failed",
+            detail: failure.message,
+            errorCode: failure.code,
+          });
+          return {
+            ok: false,
+            ...failure,
+            agentName: agent.card.name,
+            connectionId: agent.connection.id,
+          };
+        }
+      },
+    });
+  }
+
+  return tools;
+}
