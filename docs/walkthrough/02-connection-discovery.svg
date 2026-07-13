@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1320" viewBox="0 0 1920 1320" role="img" aria-labelledby="title desc" fill="#172033">
+  <title id="title">A2A connection save and Agent Card discovery sequence</title>
+  <desc id="desc">Ten-step sequence from browser connection input through server-side token sealing and public Agent Card discovery, including invalid URL, timeout or non-success response, and invalid JSON failure branches. Agent Card discovery never attaches the A2A bearer token.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif}.heading{font-size:28px;font-weight:700}.subtitle{font-size:17px}.actor{font-size:17px;font-weight:700}.step{font-size:16px;font-weight:700}.detail,.small{font-size:16px}.lifeline{stroke:#94a3b8;stroke-width:2;stroke-dasharray:8 8}.browser{stroke:#2563eb;stroke-width:4;fill:none}.server{stroke:#7c3aed;stroke-width:4;fill:none}.remote{stroke:#c2410c;stroke-width:4;fill:none}.return{stroke-width:3;stroke-dasharray:8 6;fill:none}.failure{stroke:#dc2626;stroke-width:3;stroke-dasharray:7 6;fill:none}
+    </style>
+  </defs>
+  <rect width="1920" height="1320" fill="#ffffff"/>
+  <text x="60" y="52" class="heading">Connection save and public Agent Card discovery</text>
+  <text x="60" y="82" class="subtitle">Safe browser metadata crosses the Next.js boundary; the optional bearer token is sealed server-side and is not sent during discovery.</text>
+
+  <g>
+    <rect x="45" y="115" width="250" height="76" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/><text x="170" y="145" class="actor" text-anchor="middle">Reader / browser</text><text x="170" y="170" class="small" text-anchor="middle">connection form and state</text>
+    <rect x="355" y="115" width="250" height="76" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/><text x="480" y="158" class="actor" text-anchor="middle">useA2AClient</text>
+    <rect x="665" y="115" width="250" height="76" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/><text x="790" y="145" class="actor" text-anchor="middle">Next.js</text><text x="790" y="170" class="small" text-anchor="middle">/api/connections</text>
+    <rect x="975" y="115" width="250" height="76" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/><text x="1100" y="145" class="actor" text-anchor="middle">HTTP-only</text><text x="1100" y="170" class="small" text-anchor="middle">cookie store</text>
+    <rect x="1285" y="115" width="250" height="76" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/><text x="1410" y="145" class="actor" text-anchor="middle">Next.js</text><text x="1410" y="170" class="small" text-anchor="middle">/api/agent-card</text>
+    <rect x="1595" y="115" width="280" height="76" rx="12" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="1735" y="145" class="actor" text-anchor="middle">Remote A2A server</text><text x="1735" y="170" class="small" text-anchor="middle">public Agent Card route</text>
+    <path d="M170 191V1115M480 191V1115M790 191V1115M1100 191V1115M1410 191V1115M1735 191V1115" class="lifeline"/>
+  </g>
+
+  <rect x="55" y="220" width="1775" height="64" rx="10" fill="#f8fafc"/>
+  <text x="70" y="245" class="step">1. User supplies name, base URL, auth mode, and optional bearer token</text><path d="M170 264H480" class="browser" marker-end="url(#arrow-blue)"/>
+  <text x="185" y="259" class="detail">transient form input</text>
+
+  <text x="505" y="318" class="step">2. POST connection input to /api/connections</text><path d="M480 338H790" class="browser" marker-end="url(#arrow-blue)"/>
+  <text x="595" y="360" class="small" text-anchor="middle">same-origin application request</text>
+
+  <rect x="670" y="382" width="240" height="64" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="690" y="407" class="step">3. Normalize and validate</text><text x="690" y="431" class="detail">the base URL</text>
+
+  <text x="820" y="478" class="step">4. Seal token into base-URL-bound cookie</text><path d="M790 498H1100" class="server" marker-end="url(#arrow-violet)"/>
+  <text x="847" y="520" class="small">only when token is supplied</text>
+
+  <text x="500" y="558" class="step">5. Return safe connection metadata and hasToken only</text><path d="M790 578H480" class="return" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <rect x="65" y="535" width="360" height="116" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="85" y="562" class="step">Safe response sample</text><text x="85" y="588" class="detail">{ name: "Demo agent",</text><text x="85" y="612" class="detail">  baseUrl: "https://agent.example",</text><text x="85" y="636" class="detail">  authMode: "bearer", hasToken: true }</text>
+
+  <text x="735" y="688" class="step">6. POST safe connection metadata to /api/agent-card</text><path d="M480 708H1410" class="browser" marker-end="url(#arrow-blue)"/>
+
+  <rect x="1320" y="730" width="500" height="70" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
+  <text x="1570" y="758" class="step" fill="#b91c1c" text-anchor="middle">Public discovery request: no A2A bearer token attached</text>
+  <text x="1570" y="783" class="detail" fill="#b91c1c" text-anchor="middle">7. GET /.well-known/agent-card.json · 15-second timeout</text>
+  <path d="M1410 812H1735" class="server" marker-end="url(#arrow-violet)"/>
+
+  <text x="1432" y="854" class="step">8. Agent Card JSON</text><path d="M1735 874H1410" class="return" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="1470" y="896" class="small">capabilities, skills, supported interfaces</text>
+
+  <rect x="1295" y="920" width="500" height="108" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="1315" y="947" class="step">supportedInterfaces sample</text><text x="1315" y="974" class="detail">[{ protocolBinding: "JSONRPC",</text><text x="1315" y="998" class="detail">   url: "https://agent.example/a2a/jsonrpc" }]</text>
+  <rect x="1030" y="920" width="230" height="108" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="1050" y="947" class="step">9. Preserve raw card</text><text x="1050" y="974" class="detail">and derive normalized</text><text x="1050" y="998" class="detail">summary</text>
+
+  <text x="650" y="1060" class="step">10. Store safe card and mark discovery available</text><path d="M1410 1080H480" class="return" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+
+  <rect x="55" y="1145" width="1775" height="120" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="2"/>
+  <text x="80" y="1176" class="step" fill="#b91c1c">Failure branches</text>
+  <path d="M790 1197H560" class="failure" marker-end="url(#arrow-red)"/><text x="575" y="1190" class="detail" fill="#b91c1c">Invalid URL → INVALID_REQUEST; discovery does not start</text>
+  <path d="M1735 1225H1125" class="failure" marker-end="url(#arrow-red)"/><text x="1140" y="1218" class="detail" fill="#b91c1c">Timeout or non-success response → TIMEOUT / DISCOVERY_FAILED</text>
+  <path d="M1410 1250H480" class="failure" marker-end="url(#arrow-red)"/><text x="785" y="1243" class="detail" fill="#b91c1c">Invalid JSON object → DISCOVERY_FAILED; mark discovery unavailable</text>
+  <text x="80" y="1298" class="small">Solid arrows are current application or server requests. Dashed arrows are responses or failures. No polling, subscription, or SSE is involved.</text>
+</svg>

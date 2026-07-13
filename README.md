@@ -3,6 +3,10 @@
 Next.js client for direct A2A chat or an optional Vercel AI SDK front-end agent
 that discovers and delegates to configured remote agents.
 
+See [WALKTHROUGH.md](WALKTHROUGH.md) for a visual, code-level explanation of
+Agent Card discovery, A2A message transports, task events, and the complete chat
+lifecycle.
+
 ## Run Locally
 
 ```bash

@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1220" viewBox="0 0 1800 1220" role="img" aria-labelledby="title desc">
+  <title id="title">Conceptual client chat agent delegating work over A2A</title>
+  <desc id="desc">An unplanned server-side client chat agent discovers remote agents from their Agent Cards, delegates work over A2A, tracks remote tasks, and synthesizes results for the user.</desc>
+  <defs>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif;fill:#172033}.heading{font-size:27px;font-weight:700}.frame-title{font-size:22px;font-weight:700}.zone-title{font-size:20px;font-weight:700}.card-title{font-size:18px;font-weight:700}.body{font-size:17px}.small{font-size:16px}.badge{font-size:18px;font-weight:700;letter-spacing:.4px}.flow{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:10 8}.question{fill:#ffffff;stroke:#94a3b8;stroke-width:2;stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1800" height="1220" fill="#ffffff"/>
+  <rect x="35" y="55" width="1730" height="1110" rx="24" fill="#f8fafc" stroke="#64748b" stroke-width="4" stroke-dasharray="14 10"/>
+  <text x="70" y="105" class="frame-title">Concept only — not specified or planned</text>
+  <rect x="1510" y="77" width="205" height="48" rx="24" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+  <text x="1612" y="108" class="badge" text-anchor="middle">Future work</text>
+  <text x="70" y="153" class="body" fill="#475569">Non-normative exploration. No implementation, approval, or delivery commitment exists.</text>
+
+  <rect x="80" y="300" width="235" height="120" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+  <text x="198" y="342" class="zone-title" text-anchor="middle" fill="#1d4ed8">User</text>
+  <text x="198" y="377" class="body" text-anchor="middle">Requests delegated work</text>
+  <text x="198" y="402" class="small" text-anchor="middle">Receives transparent result</text>
+
+  <rect x="365" y="190" width="815" height="555" rx="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4" stroke-dasharray="12 9"/>
+  <text x="395" y="230" class="zone-title" fill="#6d28d9">Possible Next.js server boundary</text>
+  <text x="395" y="258" class="small" fill="#6d28d9">Preliminary security direction only — not an approved runtime choice</text>
+
+  <rect x="410" y="285" width="300" height="112" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="3"/>
+  <text x="560" y="326" class="card-title" text-anchor="middle">Client chat agent</text>
+  <text x="560" y="358" class="body" text-anchor="middle">Receives request and coordinates</text>
+  <text x="560" y="383" class="small" text-anchor="middle">possible delegated work</text>
+
+  <rect x="790" y="285" width="345" height="112" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+  <text x="963" y="326" class="card-title" text-anchor="middle">Discovered Agent Card registry</text>
+  <text x="963" y="358" class="body" text-anchor="middle">Skills, capabilities, interfaces</text>
+  <text x="963" y="383" class="small" text-anchor="middle">Read before delegation</text>
+
+  <rect x="410" y="465" width="300" height="112" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="3"/>
+  <text x="560" y="506" class="card-title" text-anchor="middle">Routing decision</text>
+  <text x="560" y="538" class="body" text-anchor="middle">Select remote agent by</text>
+  <text x="560" y="563" class="small" text-anchor="middle">skills and capabilities</text>
+
+  <rect x="790" y="465" width="345" height="112" rx="14" fill="#ecfdf5" stroke="#15803d" stroke-width="3"/>
+  <text x="963" y="506" class="card-title" text-anchor="middle">Task and context tracker</text>
+  <text x="963" y="538" class="body" text-anchor="middle">Create and track A2A taskId</text>
+  <text x="963" y="563" class="small" text-anchor="middle">and contextId across responses</text>
+
+  <rect x="560" y="625" width="430" height="88" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="3"/>
+  <text x="775" y="661" class="card-title" text-anchor="middle">Transparent synthesis</text>
+  <text x="775" y="691" class="body" text-anchor="middle">Names delegated work and result sources</text>
+
+  <rect x="1260" y="265" width="420" height="118" rx="16" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+  <text x="1470" y="306" class="zone-title" text-anchor="middle" fill="#9a3412">Remote Agent A</text>
+  <text x="1470" y="338" class="body" text-anchor="middle">Selected A2A skills and capabilities</text>
+  <text x="1470" y="365" class="small" text-anchor="middle">Returns messages or artifacts</text>
+  <rect x="1260" y="465" width="420" height="118" rx="16" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+  <text x="1470" y="506" class="zone-title" text-anchor="middle" fill="#9a3412">Remote Agent B</text>
+  <text x="1470" y="538" class="body" text-anchor="middle">Alternative skills and capabilities</text>
+  <text x="1470" y="565" class="small" text-anchor="middle">Returns messages or artifacts</text>
+
+  <path d="M315 350H410" class="flow" stroke="#64748b" marker-end="url(#arrow-gray)"/>
+  <text x="330" y="334" class="small" fill="#475569">1. request</text>
+  <path d="M710 341H790" class="flow" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <text x="720" y="281" class="small" fill="#6d28d9">2. read cards</text>
+  <path d="M963 397V430H560V465" class="flow" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <text x="721" y="454" class="small" fill="#6d28d9">3. compare skills + capabilities</text>
+  <path d="M560 465V415H1220V324H1260" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <path d="M710 560H745V600H1220V524H1260" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="1190" y="236" class="small" fill="#9a3412">4. delegate over A2A</text>
+  <path d="M1260 352C1190 365 1170 452 1135 472" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <path d="M1260 552C1205 552 1190 574 1135 574" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="1190" y="625" class="small" fill="#9a3412">5. messages or artifacts</text>
+  <path d="M963 577V604H775V625" class="flow" stroke="#15803d" marker-end="url(#arrow-gray)"/>
+  <text x="974" y="615" class="small" fill="#166534">6. tracked results</text>
+  <path d="M560 669C430 725 250 690 198 420" class="flow" stroke="#64748b" marker-end="url(#arrow-gray)"/>
+  <text x="210" y="774" class="small" fill="#475569">7. synthesized response names delegated work</text>
+
+  <line x1="70" y1="785" x2="1730" y2="785" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="8 7"/>
+  <text x="70" y="824" class="frame-title">Unresolved questions before any plan or approval</text>
+
+  <rect x="70" y="850" width="390" height="115" rx="14" class="question"/>
+  <text x="94" y="889" class="card-title">Model / framework?</text><text x="94" y="923" class="small">Which model and agent framework, if any,</text><text x="94" y="948" class="small">belong in the client runtime?</text>
+  <rect x="490" y="850" width="390" height="115" rx="14" class="question"/>
+  <text x="514" y="889" class="card-title">Trust policy?</text><text x="514" y="923" class="small">How are Agent Cards, skills, and remote</text><text x="514" y="948" class="small">results evaluated before use?</text>
+  <rect x="910" y="850" width="390" height="115" rx="14" class="question"/>
+  <text x="934" y="889" class="card-title">Wait model?</text><text x="934" y="923" class="small">Unary wait, polling, streaming, subscription,</text><text x="934" y="948" class="small">or another delivery contract?</text>
+  <rect x="1330" y="850" width="390" height="115" rx="14" class="question"/>
+  <text x="1354" y="889" class="card-title">Concurrent tasks?</text><text x="1354" y="923" class="small">Can several remote tasks run at once, and</text><text x="1354" y="948" class="small">how are dependencies coordinated?</text>
+
+  <rect x="70" y="990" width="390" height="115" rx="14" class="question"/>
+  <text x="94" y="1029" class="card-title">Approvals / cancellation?</text><text x="94" y="1063" class="small">Where do humans approve, stop, retry,</text><text x="94" y="1088" class="small">or redirect delegated work?</text>
+  <rect x="490" y="990" width="390" height="115" rx="14" class="question"/>
+  <text x="514" y="1029" class="card-title">Credential scope?</text><text x="514" y="1063" class="small">Which caller identity and least-privilege</text><text x="514" y="1088" class="small">credentials apply to each remote agent?</text>
+  <rect x="910" y="990" width="390" height="115" rx="14" class="question"/>
+  <text x="934" y="1029" class="card-title">Partial failure?</text><text x="934" y="1063" class="small">How are timeouts, mixed outcomes, retries,</text><text x="934" y="1088" class="small">and incomplete artifacts represented?</text>
+  <rect x="1330" y="990" width="390" height="115" rx="14" class="question"/>
+  <text x="1354" y="1029" class="card-title">User-visible delegation?</text><text x="1354" y="1063" class="small">What work, agent identity, status, and</text><text x="1354" y="1088" class="small">provenance must the user be shown?</text>
+
+  <rect x="1480" y="1120" width="240" height="32" rx="16" fill="#e2e8f0"/>
+  <text x="1600" y="1142" class="small" text-anchor="middle" fill="#475569">Future work — unapproved</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">A2A client system context and trust boundaries</title>
+  <desc id="desc">The browser calls a Next.js credential-bearing proxy, which discovers and invokes a remote A2A server. The remote server delegates work to UiPath-hosted model and MCP services.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif}.heading{font-size:27px;font-weight:700}.boundary-title{font-size:22px;font-weight:700}.body{font-size:17px}.small{font-size:16px}.label{font-size:16px;font-weight:700}.box{stroke-width:2}.current{fill:none;stroke-width:4;stroke-linecap:round}.optional{fill:none;stroke-width:3;stroke-dasharray:11 9;stroke-linecap:round}
+    </style>
+  </defs>
+  <rect width="1600" height="1000" fill="#ffffff"/>
+  <text x="70" y="62" class="heading" fill="#172033">A2A client system context and trust boundaries</text>
+  <text x="70" y="94" class="body" fill="#172033">Current credential-bearing path, public discovery, and protocol/server capabilities not implemented by this client</text>
+
+  <rect x="55" y="135" width="325" height="650" rx="20" fill="#eff6ff" stroke="#2563eb" stroke-width="4"/>
+  <text x="80" y="176" class="boundary-title" fill="#1d4ed8">Browser boundary</text>
+  <rect x="82" y="205" width="270" height="76" rx="12" fill="#ffffff" stroke="#2563eb" class="box"/>
+  <text x="112" y="250" class="body">ChatPane</text>
+  <rect x="82" y="304" width="270" height="76" rx="12" fill="#ffffff" stroke="#2563eb" class="box"/>
+  <text x="112" y="349" class="body">useA2AClient</text>
+  <rect x="82" y="403" width="270" height="106" rx="12" fill="#ffffff" stroke="#2563eb" class="box"/>
+  <text x="112" y="444" class="body">localStorage</text>
+  <text x="112" y="476" class="small">safe metadata and chat state</text>
+  <rect x="82" y="548" width="270" height="112" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
+  <text x="112" y="590" class="label" fill="#b91c1c">HTTP-only cookie</text>
+  <text x="112" y="621" class="small">not browser-readable</text>
+
+  <rect x="430" y="135" width="350" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
+  <text x="455" y="176" class="boundary-title" fill="#6d28d9">Next.js server boundary</text>
+  <text x="458" y="197" class="small" fill="#1d4ed8">Browser → Next.js: same-origin HTTP</text>
+  <rect x="458" y="205" width="294" height="83" rx="12" fill="#ffffff" stroke="#7c3aed" class="box"/>
+  <text x="488" y="241" class="body">/api/connections</text><text x="488" y="269" class="small">seal token; return safe metadata</text>
+  <rect x="458" y="310" width="294" height="83" rx="12" fill="#ffffff" stroke="#7c3aed" class="box"/>
+  <text x="488" y="346" class="body">/api/agent-card</text><text x="488" y="374" class="small">Agent Card normalization</text>
+  <rect x="458" y="415" width="294" height="83" rx="12" fill="#ffffff" stroke="#7c3aed" class="box"/>
+  <text x="488" y="451" class="body">/api/chat</text><text x="488" y="479" class="small">JSON-RPC request construction</text>
+  <rect x="458" y="520" width="294" height="83" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
+  <text x="488" y="556" class="label" fill="#b91c1c">Token unsealing</text><text x="488" y="584" class="small">server-only credential handling</text>
+
+  <rect x="830" y="135" width="405" height="650" rx="20" fill="#fff7ed" stroke="#c2410c" stroke-width="4"/>
+  <text x="855" y="176" class="boundary-title" fill="#9a3412">Remote A2A server boundary</text>
+  <rect x="858" y="205" width="349" height="68" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="888" y="247" class="body">Public Agent Card route</text>
+  <rect x="858" y="292" width="349" height="68" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
+  <text x="888" y="334" class="body">Bearer middleware</text>
+  <rect x="858" y="379" width="205" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="875" y="402" class="small">Unary JSON-RPC</text>
+  <text x="875" y="425" class="small">SendMessage</text>
+  <text x="875" y="448" class="small">current route</text>
+  <rect x="1080" y="379" width="127" height="76" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
+  <text x="1094" y="410" class="body">HTTP+JSON</text><text x="1094" y="438" class="small">unused route</text>
+  <rect x="858" y="476" width="349" height="68" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="888" y="518" class="body">DefaultRequestHandler</text>
+  <rect x="858" y="563" width="165" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="883" y="594" class="body">Task store</text><text x="883" y="622" class="small">task state</text>
+  <rect x="1042" y="563" width="165" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="1067" y="594" class="body">Event queue</text><text x="1067" y="622" class="small">internal events</text>
+  <rect x="858" y="658" width="349" height="68" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="888" y="700" class="body">UiPathAgentExecutor</text>
+
+  <rect x="1285" y="135" width="260" height="650" rx="20" fill="#f0fdf4" stroke="#15803d" stroke-width="4"/>
+  <text x="1310" y="176" class="boundary-title" fill="#166534">UiPath services</text>
+  <rect x="1312" y="205" width="206" height="68" rx="12" fill="#ffffff" stroke="#15803d" class="box"/>
+  <text x="1342" y="247" class="body">OAuth</text>
+  <rect x="1312" y="307" width="206" height="76" rx="12" fill="#ffffff" stroke="#15803d" class="box"/>
+  <text x="1342" y="338" class="body">UiPath chat model</text><text x="1342" y="366" class="small">hosted inference</text>
+  <rect x="1312" y="417" width="206" height="76" rx="12" fill="#ffffff" stroke="#15803d" class="box"/>
+  <text x="1342" y="448" class="body">MCP server</text><text x="1342" y="476" class="small">tool access</text>
+  <rect x="1312" y="540" width="206" height="105" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
+  <text x="1342" y="580" class="label" fill="#b91c1c">Internal access token</text><text x="1342" y="610" class="small">remote server only</text>
+
+  <path d="M 352 342 C 390 342, 410 351, 458 351" class="current" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
+  <path d="M 752 456 C 790 456, 815 417, 858 417" class="current" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <path d="M 1207 692 C 1244 692, 1265 345, 1312 345" class="current" stroke="#15803d" marker-end="url(#arrow-green)"/>
+  <path d="M 1207 692 C 1245 692, 1270 455, 1312 455" class="current" stroke="#15803d" marker-end="url(#arrow-green)"/>
+  <rect x="458" y="625" width="294" height="112" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
+  <text x="478" y="654" class="label" fill="#9a3412">Not implemented in this client</text>
+  <text x="478" y="684" class="small" fill="#9a3412">HTTP+JSON · streaming/SSE</text>
+  <text x="478" y="714" class="small" fill="#9a3412">subscription · polling</text>
+  <path d="M 752 681 H 830" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+
+  <rect x="55" y="825" width="1490" height="125" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="80" y="858" class="label" fill="#172033">Legend</text>
+  <rect x="80" y="880" width="22" height="22" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/><text x="114" y="898" class="small">Browser UI</text>
+  <rect x="260" y="880" width="22" height="22" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/><text x="294" y="898" class="small">Next.js server</text>
+  <rect x="470" y="880" width="22" height="22" rx="4" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="504" y="898" class="small">A2A / remote server</text>
+  <rect x="740" y="880" width="22" height="22" rx="4" fill="#f0fdf4" stroke="#15803d" stroke-width="3"/><text x="774" y="898" class="small">UiPath services</text>
+  <rect x="965" y="880" width="22" height="22" rx="4" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/><text x="999" y="898" class="small">Credential boundary</text>
+  <path d="M 1200 891 H 1280" class="current" stroke="#334155" marker-end="url(#arrow-blue)"/><text x="1294" y="898" class="small" fill="#172033">current client path</text>
+  <path d="M 1200 925 H 1280" class="optional" stroke="#64748b" marker-end="url(#arrow-blue)"/><text x="1294" y="932" class="small" fill="#172033">capability, not implemented</text>
+</svg>

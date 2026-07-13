@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1680" viewBox="0 0 2400 1680" role="img" aria-labelledby="title desc" fill="#172033">
+  <title id="title">Current blocking A2A chat sequence</title>
+  <desc id="desc">Fourteen-step current chat path. The Next.js client re-fetches the Agent Card, opens one unary JSON-RPC SendMessage request, and waits while the remote server uses an internal event queue to produce the terminal task. There is no client polling, subscription, or SSE.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif}.heading{font-size:29px;font-weight:700}.subtitle{font-size:17px}.actor,.step{font-size:16px;font-weight:700}.detail,.small{font-size:16px}.lifeline{stroke:#94a3b8;stroke-width:2;stroke-dasharray:8 8}.network{stroke-width:4;fill:none}.response{stroke-width:3;stroke-dasharray:8 6;fill:none}.internal{stroke:#c2410c;stroke-width:3;stroke-dasharray:3 6;fill:none}.service{stroke:#15803d;stroke-width:4;fill:none}
+    </style>
+  </defs>
+  <rect width="2400" height="1680" fill="#ffffff"/>
+  <text x="55" y="50" class="heading">Current chat path: one blocking unary SendMessage request</text>
+  <text x="55" y="80" class="subtitle">Network requests are solid; dotted orange arrows are remote-server internal queue events and are never delivered to the browser.</text>
+
+  <g>
+    <rect x="30" y="110" width="250" height="72" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/><text x="155" y="153" class="actor" text-anchor="middle">Browser UI</text>
+    <rect x="325" y="110" width="250" height="72" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/><text x="450" y="153" class="actor" text-anchor="middle">useA2AClient</text>
+    <rect x="620" y="110" width="250" height="72" rx="11" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/><text x="745" y="142" class="actor" text-anchor="middle">Next.js /api/chat</text><text x="745" y="165" class="small" text-anchor="middle">token and proxy boundary</text>
+    <rect x="915" y="110" width="250" height="72" rx="11" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="1040" y="142" class="actor" text-anchor="middle">Agent Card endpoint</text><text x="1040" y="165" class="small" text-anchor="middle">public GET</text>
+    <rect x="1210" y="110" width="250" height="72" rx="11" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="1335" y="142" class="actor" text-anchor="middle">Remote JSON-RPC</text><text x="1335" y="165" class="small" text-anchor="middle">endpoint</text>
+    <rect x="1505" y="110" width="250" height="72" rx="11" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="1630" y="142" class="actor" text-anchor="middle">A2A handler</text><text x="1630" y="165" class="small" text-anchor="middle">and event queue</text>
+    <rect x="1800" y="110" width="250" height="72" rx="11" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/><text x="1925" y="142" class="actor" text-anchor="middle">UiPathAgentExecutor</text><text x="1925" y="165" class="small" text-anchor="middle">remote runtime</text>
+    <rect x="2095" y="110" width="270" height="72" rx="11" fill="#f0fdf4" stroke="#15803d" stroke-width="3"/><text x="2230" y="142" class="actor" text-anchor="middle">UiPath-backed agent</text><text x="2230" y="165" class="small" text-anchor="middle">model and tools</text>
+    <path d="M155 182V1560M450 182V1560M745 182V1560M1040 182V1560M1335 182V1560M1630 182V1560M1925 182V1560M2230 182V1560" class="lifeline"/>
+  </g>
+
+  <rect x="70" y="215" width="460" height="62" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="90" y="241" class="step">1. Create user message and pending assistant placeholder</text><path d="M155 262H450" class="network" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
+  <text x="465" y="306" class="step">2. POST application packet to /api/chat</text><path d="M450 326H745" class="network" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
+
+  <rect x="625" y="350" width="240" height="58" rx="9" fill="#fff7f7" stroke="#dc2626" stroke-width="2"/>
+  <text x="645" y="375" class="step" fill="#b91c1c">3. Read server-side</text><text x="645" y="397" class="detail" fill="#b91c1c">bearer token</text>
+
+  <text x="770" y="438" class="step">4. Re-fetch Agent Card</text><path d="M745 458H1040" class="network" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <text x="775" y="486" class="detail">Return card; select same-origin JSON-RPC URL</text><path d="M1040 506H745" class="response" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+
+  <rect x="710" y="540" width="1510" height="760" rx="16" fill="#ede9fe" opacity="0.58" stroke="#7c3aed" stroke-width="3" stroke-dasharray="10 7"/>
+  <rect x="880" y="552" width="1180" height="72" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="3"/>
+  <text x="1470" y="582" class="actor" fill="#6d28d9" text-anchor="middle">One HTTP request remains open. No client polling or SSE.</text>
+  <text x="1470" y="608" class="detail" text-anchor="middle">Shaded wait band spans outgoing A2A request through the final JSON-RPC response (steps 5–12).</text>
+
+  <text x="790" y="660" class="step">5. Build A2A 1.0 SendMessage; POST with 60-second timeout</text><path d="M745 680H1335" class="network" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <text x="950" y="703" class="small">Authorization: Bearer is attached server-to-server when configured</text>
+
+  <text x="1360" y="738" class="step">6. Authenticate, parse JSON-RPC, dispatch SendMessage</text><path d="M1335 758H1630" class="network" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <rect x="1518" y="782" width="224" height="62" rx="9" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="1538" y="807" class="step">7. Create task/context</text><text x="1538" y="830" class="detail">and start event queue</text>
+
+  <text x="1652" y="875" class="step" fill="#9a3412">8. Internal: emit SUBMITTED and WORKING</text><path d="M1630 895H1925" class="internal" marker-end="url(#arrow-orange)"/>
+  <text x="1948" y="935" class="step">9. Invoke agent and wait</text><path d="M1925 955H2230" class="service" marker-end="url(#arrow-green)"/>
+  <text x="1975" y="978" class="small">remote server awaits UiPath-backed work</text>
+  <text x="1950" y="1015" class="step">Agent result or error</text><path d="M2230 1035H1925" class="response" stroke="#15803d" marker-end="url(#arrow-green)"/>
+
+  <rect x="1570" y="1060" width="470" height="82" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="1590" y="1087" class="step">10. Internal event path</text><text x="1590" y="1112" class="detail">Response artifact + COMPLETED, or FAILED</text><text x="1590" y="1134" class="small">Queue events remain inside the remote server.</text>
+  <path d="M1925 1155H1630" class="internal" marker-end="url(#arrow-orange)"/>
+
+  <rect x="1518" y="1175" width="224" height="58" rx="9" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="1538" y="1200" class="step">11. Unary handler</text><text x="1538" y="1222" class="detail">assembles final task</text>
+  <text x="1360" y="1248" class="step">12. Handler returns final task to JSON-RPC endpoint</text><path d="M1630 1268H1335" class="response" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="925" y="1282" class="step">JSON-RPC endpoint wraps and returns final response</text><path d="M1335 1300H745" class="response" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+
+  <rect x="630" y="1330" width="575" height="76" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="650" y="1357" class="step">13. /api/chat: extract assistant text, task ID, and context ID</text><text x="650" y="1383" class="detail">Map the terminal A2A task into a safe application ChatMessage</text>
+  <text x="490" y="1425" class="step">Application ChatMessage response</text><path d="M745 1445H450" class="response" stroke="#7c3aed" marker-end="url(#arrow-violet)"/>
+  <rect x="300" y="1460" width="450" height="52" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="320" y="1492" class="step">14. useA2AClient replaces pending assistant message</text>
+  <text x="180" y="1528" class="step">Safe browser state persists</text><path d="M450 1548H155" class="response" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
+
+  <rect x="55" y="1570" width="2290" height="64" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <path d="M85 1602H165" class="network" stroke="#7c3aed" marker-end="url(#arrow-violet)"/><text x="180" y="1608" class="detail">network / application request</text>
+  <path d="M520 1602H600" class="internal" marker-end="url(#arrow-orange)"/><text x="615" y="1608" class="detail">remote internal event (not client-delivered)</text>
+  <rect x="1110" y="1588" width="28" height="28" fill="#ede9fe" opacity="0.8" stroke="#7c3aed"/><text x="1152" y="1608" class="detail">blocking wait band</text>
+  <text x="1475" y="1608" class="detail">Current client: unary SendMessage only; no polling, task subscription, streaming, or SSE.</text>
+</svg>
