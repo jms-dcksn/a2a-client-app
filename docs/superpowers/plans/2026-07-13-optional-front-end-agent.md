@@ -8,6 +8,16 @@
 
 **Tech Stack:** Next.js 16 App Router, React 19, TypeScript, Vercel AI SDK (`ai`, `@ai-sdk/react`), Zod, A2A 1.0 JSON-RPC and SSE, Vitest, Testing Library, Tailwind CSS.
 
+## Implementation Record
+
+- Configuration and dependencies: `91e33d9`
+- Streaming A2A transport: `26044e5`
+- Dynamic Agent Card tools: `3e3b4d3`
+- Streaming orchestration route: `5c871e2`
+- Agent session persistence: `c349198`
+- Optional agent-mode UI: `65daf35`
+- Deployment documentation and final verification: in progress
+
 ## Global Constraints
 
 - Preserve the existing direct `/api/chat` behavior and encrypted HTTP-only A2A bearer-token boundary.
