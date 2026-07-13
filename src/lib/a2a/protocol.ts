@@ -25,6 +25,7 @@ export interface A2AJsonRpcRequest {
   params: {
     message: {
       messageId: string;
+      contextId?: string;
       role: "ROLE_USER";
       parts: Array<{ text: string }>;
     };
@@ -121,6 +122,7 @@ export function buildSendMessageRequest(input: {
   text: string;
   requestId?: string;
   messageId?: string;
+  contextId?: string;
 }): A2AJsonRpcRequest {
   return {
     jsonrpc: "2.0",
@@ -129,6 +131,7 @@ export function buildSendMessageRequest(input: {
     params: {
       message: {
         messageId: input.messageId || crypto.randomUUID(),
+        ...(input.contextId ? { contextId: input.contextId } : {}),
         role: "ROLE_USER",
         parts: [{ text: input.text }],
       },

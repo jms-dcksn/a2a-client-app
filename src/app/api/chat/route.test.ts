@@ -76,6 +76,7 @@ describe("POST /api/chat", () => {
           },
           sessionId: "session-1",
           message: "Hi",
+          contextId: "ctx-existing",
         }),
       }),
     );
@@ -96,6 +97,14 @@ describe("POST /api/chat", () => {
         }),
       }),
     );
+    const rpcRequest = JSON.parse(
+      String((fetchMock.mock.calls[1][1] as RequestInit).body),
+    );
+    expect(rpcRequest.params.message).toMatchObject({
+      contextId: "ctx-existing",
+      role: "ROLE_USER",
+      parts: [{ text: "Hi" }],
+    });
     expect(response.status).toBe(200);
 
     const body = await response.json();

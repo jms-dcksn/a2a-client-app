@@ -163,4 +163,85 @@ describe("useA2AClient", () => {
       error: "A2A request failed",
     });
   });
+
+  it("sends the latest A2A context with a follow-up in the same session", async () => {
+    const connection = createConnection();
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      sessions: [
+        {
+          id: "session-1",
+          connectionId: connection.id,
+          title: "Existing chat",
+          createdAt: "2026-07-09T00:00:00.000Z",
+          updatedAt: "2026-07-09T00:01:00.000Z",
+        },
+      ],
+      messages: [
+        {
+          id: "assistant-1",
+          sessionId: "session-1",
+          role: "assistant",
+          content: "Previous answer",
+          status: "sent",
+          createdAt: "2026-07-09T00:01:00.000Z",
+          a2aContextId: "ctx-1",
+        },
+      ],
+      selectedConnectionId: connection.id,
+      selectedSessionId: "session-1",
+    });
+    mocks.sendChatMessage.mockImplementation(async ({ sessionId }: { sessionId: string }) => ({
+      id: "assistant-2",
+      sessionId,
+      role: "assistant",
+      content: "Follow-up answer",
+      status: "sent",
+      createdAt: "2026-07-09T00:02:00.000Z",
+    } satisfies ChatMessage));
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.sendMessage("Follow up");
+    });
+
+    expect(mocks.sendChatMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "session-1",
+        message: "Follow up",
+        contextId: "ctx-1",
+      }),
+    );
+  });
+
+  it("omits A2A context for the first message in a new session", async () => {
+    const connection = createConnection();
+    mocks.loadClientState.mockReturnValue({
+      ...EMPTY_STATE,
+      connections: [connection],
+      selectedConnectionId: connection.id,
+    });
+    mocks.sendChatMessage.mockImplementation(async ({ sessionId }: { sessionId: string }) => ({
+      id: "assistant-1",
+      sessionId,
+      role: "assistant",
+      content: "First answer",
+      status: "sent",
+      createdAt: "2026-07-09T00:01:00.000Z",
+    } satisfies ChatMessage));
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.sendMessage("First message");
+    });
+
+    expect(mocks.sendChatMessage.mock.calls[0][0].contextId).toBeUndefined();
+  });
 });

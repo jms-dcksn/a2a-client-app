@@ -60,7 +60,7 @@ Files created or extended by this plan:
 - Consumes: existing `ChatMessage.a2aContextId` returned by `/api/chat`.
 - Produces: `ChatRequestInput.contextId?: string` and `buildSendMessageRequest(input)` support for `contextId?: string`.
 
-- [ ] **Step 1: Add failing protocol tests for context inclusion and omission**
+- [x] **Step 1: Add failing protocol tests for context inclusion and omission**
 
 Add these cases to `src/lib/a2a/protocol.test.ts`:
 
@@ -92,7 +92,7 @@ it("omits contextId for the first message in a session", () => {
 });
 ```
 
-- [ ] **Step 2: Add a failing chat-route test for context forwarding**
+- [x] **Step 2: Add a failing chat-route test for context forwarding**
 
 In `src/app/api/chat/route.test.ts`, extend the successful proxy request body with
 `contextId: "ctx-existing"`, then inspect the second fetch call:
@@ -109,7 +109,7 @@ expect(rpcRequest.params.message).toMatchObject({
 });
 ```
 
-- [ ] **Step 3: Add failing hook tests for same-session and new-session behavior**
+- [x] **Step 3: Add failing hook tests for same-session and new-session behavior**
 
 Add one hook test whose loaded state contains a selected session and an assistant
 message with `a2aContextId: "ctx-1"`. After `sendMessage("Follow up")`, assert:
@@ -130,7 +130,7 @@ Add a second test with no selected session and assert the first call omits conte
 expect(mocks.sendChatMessage.mock.calls[0][0].contextId).toBeUndefined();
 ```
 
-- [ ] **Step 4: Run the focused tests and verify the new assertions fail**
+- [x] **Step 4: Run the focused tests and verify the new assertions fail**
 
 Run:
 
@@ -140,7 +140,7 @@ npm test -- src/lib/a2a/protocol.test.ts src/app/api/chat/route.test.ts src/hook
 
 Expected: FAIL because `contextId` is not accepted or forwarded.
 
-- [ ] **Step 5: Extend the shared and JSON-RPC request types**
+- [x] **Step 5: Extend the shared and JSON-RPC request types**
 
 Add to `ChatRequestInput` in `src/lib/types.ts`:
 
@@ -184,7 +184,7 @@ export function buildSendMessageRequest(input: {
 }
 ```
 
-- [ ] **Step 6: Forward context through the chat route**
+- [x] **Step 6: Forward context through the chat route**
 
 Change the JSON-RPC body in `src/app/api/chat/route.ts` to:
 
@@ -197,7 +197,7 @@ body: JSON.stringify(
 ),
 ```
 
-- [ ] **Step 7: Select the latest session context in the hook**
+- [x] **Step 7: Select the latest session context in the hook**
 
 Add this helper above `useA2AClient`:
 
@@ -222,7 +222,7 @@ const assistant = await sendChatMessage({
 });
 ```
 
-- [ ] **Step 8: Run focused and full tests**
+- [x] **Step 8: Run focused and full tests**
 
 Run:
 
@@ -233,7 +233,7 @@ npm test
 
 Expected: focused tests PASS and the full suite reports zero failures.
 
-- [ ] **Step 9: Commit the context work**
+- [x] **Step 9: Commit the context work**
 
 ```bash
 git add src/lib/types.ts src/lib/a2a/protocol.ts src/lib/a2a/protocol.test.ts src/app/api/chat/route.ts src/app/api/chat/route.test.ts src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx

@@ -73,6 +73,32 @@ describe("A2A protocol helpers", () => {
     });
   });
 
+  it("includes an existing A2A context on a follow-up message", () => {
+    const request = buildSendMessageRequest({
+      text: "follow up",
+      requestId: "request-2",
+      messageId: "message-2",
+      contextId: "context-1",
+    });
+
+    expect(request.params.message).toEqual({
+      messageId: "message-2",
+      contextId: "context-1",
+      role: "ROLE_USER",
+      parts: [{ text: "follow up" }],
+    });
+  });
+
+  it("omits contextId for the first message in a session", () => {
+    const request = buildSendMessageRequest({
+      text: "first message",
+      requestId: "request-1",
+      messageId: "message-1",
+    });
+
+    expect(request.params.message).not.toHaveProperty("contextId");
+  });
+
   it("extracts text and task IDs from an artifact response", () => {
     const result = extractAssistantText({
       jsonrpc: "2.0",

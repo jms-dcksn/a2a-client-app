@@ -87,7 +87,12 @@ export async function POST(request: Request): Promise<NextResponse> {
         "A2A-Version": "1.0",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify(buildSendMessageRequest({ text: body.message })),
+      body: JSON.stringify(
+        buildSendMessageRequest({
+          text: body.message,
+          contextId: body.contextId,
+        }),
+      ),
       signal: AbortSignal.timeout(60000),
     });
 

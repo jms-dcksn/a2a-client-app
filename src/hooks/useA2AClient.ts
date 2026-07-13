@@ -18,6 +18,15 @@ const INITIAL_STATE: ClientState = {
   messages: [],
 };
 
+function findLatestContextId(
+  messages: ChatMessage[],
+  sessionId: string,
+): string | undefined {
+  return messages
+    .filter((message) => message.sessionId === sessionId && message.a2aContextId)
+    .at(-1)?.a2aContextId;
+}
+
 export function useA2AClient() {
   const [state, dispatch] = useReducer(clientReducer, INITIAL_STATE);
   const [error, setError] = useState<string | undefined>();
@@ -125,10 +134,12 @@ export function useA2AClient() {
     dispatch({ type: "message.added", message: pendingAssistant });
 
     try {
+      const contextId = findLatestContextId(state.messages, session.id);
       const assistant = await sendChatMessage({
         connection: selectedConnection,
         sessionId: session.id,
         message: text,
+        contextId,
       });
       dispatch({ type: "message.updated", message: { ...assistant, id: pendingAssistant.id } });
       setError(undefined);

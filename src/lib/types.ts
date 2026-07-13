@@ -71,4 +71,5 @@ export interface ChatRequestInput {
   connection: ConnectionMetadata;
   sessionId: string;
   message: string;
+  contextId?: string;
 }
