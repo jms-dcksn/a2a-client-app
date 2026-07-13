@@ -28,6 +28,7 @@
 
   <rect x="430" y="135" width="350" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="455" y="176" class="boundary-title" fill="#6d28d9">Next.js server boundary</text>
+  <text x="458" y="197" class="small" fill="#1d4ed8">Browser → Next.js: same-origin HTTP</text>
   <rect x="458" y="205" width="294" height="83" rx="12" fill="#ffffff" stroke="#7c3aed" class="box"/>
   <text x="488" y="241" class="body">/api/connections</text><text x="488" y="269" class="small">seal token; return safe metadata</text>
   <rect x="458" y="310" width="294" height="83" rx="12" fill="#ffffff" stroke="#7c3aed" class="box"/>
@@ -43,10 +44,10 @@
   <text x="888" y="247" class="body">Public Agent Card route</text>
   <rect x="858" y="292" width="349" height="68" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="888" y="334" class="body">Bearer middleware</text>
-  <rect x="858" y="379" width="165" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="883" y="410" class="body">JSON-RPC</text><text x="883" y="438" class="small">current route</text>
-  <rect x="1042" y="379" width="165" height="76" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
-  <text x="1067" y="410" class="body">HTTP+JSON</text><text x="1067" y="438" class="small">unused route</text>
+  <rect x="858" y="379" width="205" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="875" y="410" class="body">Unary JSON-RPC</text><text x="875" y="438" class="small">SendMessage</text>
+  <rect x="1080" y="379" width="127" height="76" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
+  <text x="1094" y="410" class="body">HTTP+JSON</text><text x="1094" y="438" class="small">unused route</text>
   <rect x="858" y="476" width="349" height="68" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
   <text x="888" y="518" class="body">DefaultRequestHandler</text>
   <rect x="858" y="563" width="165" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
@@ -68,22 +69,14 @@
   <text x="1342" y="580" class="label" fill="#b91c1c">Internal access token</text><text x="1342" y="610" class="small">remote server only</text>
 
   <path d="M 352 342 C 390 342, 410 351, 458 351" class="current" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
-  <text x="369" y="324" class="label" fill="#1d4ed8">same-origin HTTP</text>
   <path d="M 752 456 C 790 456, 815 417, 858 417" class="current" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="740" y="375" class="label" fill="#9a3412">Unary JSON-RPC SendMessage</text>
   <path d="M 1207 692 C 1244 692, 1265 345, 1312 345" class="current" stroke="#15803d" marker-end="url(#arrow-green)"/>
   <path d="M 1207 692 C 1245 692, 1270 455, 1312 455" class="current" stroke="#15803d" marker-end="url(#arrow-green)"/>
-  <path d="M 752 520 H 858" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="765" y="510" class="small" fill="#9a3412">HTTP+JSON</text>
-  <path d="M 858 565 H 752" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="770" y="555" class="small" fill="#9a3412">streaming</text>
-  <path d="M 752 610 H 858" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="765" y="600" class="small" fill="#9a3412">subscription</text>
-  <path d="M 752 655 H 858" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="778" y="645" class="small" fill="#9a3412">polling</text>
-  <path d="M 858 700 H 752" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
-  <text x="789" y="690" class="small" fill="#9a3412">SSE</text>
-  <text x="465" y="750" class="small" fill="#9a3412">Dashed lanes are protocol/server capabilities; none are implemented by this client.</text>
+  <rect x="458" y="625" width="294" height="112" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
+  <text x="478" y="654" class="label" fill="#9a3412">Not implemented in this client</text>
+  <text x="478" y="684" class="small" fill="#9a3412">HTTP+JSON · streaming/SSE</text>
+  <text x="478" y="714" class="small" fill="#9a3412">subscription · polling</text>
+  <path d="M 752 681 H 830" class="optional" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
 
   <rect x="55" y="825" width="1490" height="125" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
   <text x="80" y="858" class="label" fill="#172033">Legend</text>

@@ -21,17 +21,18 @@
   <text x="110" y="419" class="body">a2aContextId</text>
   <rect x="82" y="475" width="401" height="115" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
   <text x="110" y="515" class="label">3. /api/connections safe response</text>
-  <text x="110" y="548" class="body">Contains metadata; never returns bearer token</text>
-  <text x="110" y="576" class="small">Token remains inaccessible to browser JavaScript</text>
+  <text x="110" y="548" class="body">Contains safe metadata; no token</text>
+  <text x="110" y="576" class="small">Token is inaccessible to browser JavaScript</text>
   <rect x="82" y="625" width="401" height="105" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
-  <text x="110" y="665" class="label" fill="#b91c1c">Transient bearer-token form input</text>
-  <text x="110" y="698" class="body" fill="#b91c1c">Sent once to /api/connections — never persisted</text>
+  <text x="110" y="665" class="label" fill="#b91c1c">1. Transient bearer-token form input</text>
+  <text x="110" y="694" class="body" fill="#b91c1c">Send once to /api/connections;</text>
+  <text x="110" y="719" class="small" fill="#b91c1c">never persisted</text>
 
   <rect x="570" y="135" width="475" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="595" y="176" class="zone-title" fill="#6d28d9">Next.js server-readable</text>
   <rect x="598" y="210" width="419" height="94" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
   <text x="626" y="250" class="label">/api/connections</text>
-  <text x="626" y="281" class="body">Validates base URL and seals token</text>
+  <text x="626" y="281" class="body">2. Validate base URL and seal token</text>
   <rect x="598" y="335" width="419" height="225" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="4"/>
   <text x="626" y="375" class="label" fill="#b91c1c">Encrypted HTTP-only A2A token cookie</text>
   <text x="626" y="412" class="body">HttpOnly</text>
@@ -42,8 +43,9 @@
   <rect x="598" y="595" width="419" height="105" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="626" y="635" class="label" fill="#b91c1c">Optional default token</text>
   <text x="626" y="668" class="body">Environment configuration; server only</text>
-  <rect x="598" y="725" width="419" height="40" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
-  <text x="626" y="752" class="small">/api/chat attaches selected token to outbound request</text>
+  <rect x="598" y="715" width="419" height="50" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="626" y="738" class="small">4. /api/chat attaches Authorization: Bearer</text>
+  <text x="626" y="758" class="small">to the server-to-server request only</text>
 
   <rect x="1105" y="135" width="440" height="650" rx="20" fill="#fff7ed" stroke="#c2410c" stroke-width="4"/>
   <text x="1130" y="176" class="zone-title" fill="#9a3412">Remote server-readable</text>
@@ -61,13 +63,9 @@
   <text x="1161" y="698" class="body">A2A bearer token ≠ UiPath OAuth token</text>
 
   <path d="M 483 676 C 530 676, 548 257, 598 257" class="flow" stroke="#dc2626" marker-end="url(#arrow-red)"/>
-  <text x="500" y="385" class="label" fill="#b91c1c">1. bearer token enters</text>
   <path d="M 807 304 V 335" class="flow" stroke="#dc2626" marker-end="url(#arrow-red)"/>
-  <text x="824" y="325" class="label" fill="#b91c1c">2. seal</text>
   <path d="M 598 257 C 548 257, 548 532, 483 532" class="safe" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
   <path d="M 1017 745 C 1060 745, 1075 285, 1133 285" class="flow" stroke="#dc2626" marker-end="url(#arrow-red)"/>
-  <text x="1043" y="625" class="label" fill="#b91c1c">4. Authorization: Bearer</text>
-  <text x="1043" y="652" class="small" fill="#b91c1c">server-to-server only</text>
 
   <rect x="55" y="825" width="1490" height="120" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
   <text x="80" y="858" class="label" fill="#172033">Security rule</text>
