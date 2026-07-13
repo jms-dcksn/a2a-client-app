@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquarePlus, Plus, Settings, Trash2 } from "lucide-react";
+import { FileJson2, MessageSquarePlus, Plus, Settings, Trash2 } from "lucide-react";
 import type { ConnectionMetadata, Session } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
@@ -12,6 +12,7 @@ interface SidebarProps {
   onSelectConnection: (connectionId: string) => void;
   onSelectSession: (sessionId: string) => void;
   onNewConnection: () => void;
+  onViewAgentCard: (connection: ConnectionMetadata) => void;
   onEditConnection: (connection: ConnectionMetadata) => void;
   onDeleteConnection: (connectionId: string) => void;
   onNewSession: () => void;
@@ -74,6 +75,14 @@ export function Sidebar(props: SidebarProps) {
                 </StatusBadge>
               </div>
               <div className="flex gap-1">
+                <button
+                  className="rounded-md p-1.5 hover:bg-slate-100"
+                  onClick={() => props.onViewAgentCard(connection)}
+                  type="button"
+                >
+                  <FileJson2 className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">View agent card for {connection.name}</span>
+                </button>
                 <button
                   className="rounded-md p-1.5 hover:bg-slate-100"
                   onClick={() => props.onEditConnection(connection)}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useA2AClient } from "@/hooks/useA2AClient";
 import type { ConnectionMetadata } from "@/lib/types";
+import { AgentCardModal } from "./AgentCardModal";
 import { AgentCardPanel } from "./AgentCardPanel";
 import { ChatPane } from "./ChatPane";
 import { ConnectionModal } from "./ConnectionModal";
@@ -12,6 +13,7 @@ export function A2AClientPage() {
   const client = useA2AClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ConnectionMetadata | undefined>();
+  const [viewingAgentCardConnectionId, setViewingAgentCardConnectionId] = useState<string>();
 
   function openNewConnection() {
     setEditingConnection(undefined);
@@ -34,6 +36,9 @@ export function A2AClientPage() {
         (connection) => connection.id === client.error?.connectionId,
       )
     : undefined;
+  const viewingAgentCardConnection = client.state.connections.find(
+    (connection) => connection.id === viewingAgentCardConnectionId,
+  );
 
   return (
     <main className="flex min-h-screen flex-col bg-slate-50 text-slate-950 md:h-screen md:flex-row">
@@ -47,6 +52,7 @@ export function A2AClientPage() {
         onNewSession={newSession}
         onSelectConnection={(connectionId) => client.dispatch({ type: "connection.selected", connectionId })}
         onSelectSession={(sessionId) => client.dispatch({ type: "session.selected", sessionId })}
+        onViewAgentCard={(connection) => setViewingAgentCardConnectionId(connection.id)}
         selectedConnectionId={client.state.selectedConnectionId}
         selectedSessionId={client.state.selectedSessionId}
         sessions={client.visibleSessions}
@@ -93,6 +99,12 @@ export function A2AClientPage() {
         onSave={client.saveConnectionAndDiscover}
         onTest={client.testConnection}
         open={modalOpen}
+      />
+      <AgentCardModal
+        connection={viewingAgentCardConnection}
+        onClose={() => setViewingAgentCardConnectionId(undefined)}
+        onRefresh={client.refreshAgentCard}
+        open={Boolean(viewingAgentCardConnection)}
       />
     </main>
   );

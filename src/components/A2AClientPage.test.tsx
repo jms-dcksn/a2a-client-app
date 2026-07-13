@@ -113,7 +113,11 @@ describe("A2AClientPage", () => {
     const user = userEvent.setup();
     const { rerender } = render(<A2AClientPage />);
 
-    await user.click(screen.getByRole("button", { name: /second agent/i }));
+    await user.click(
+      screen.getByRole("button", {
+        name: "Second Agent https://agent-two.example.com",
+      }),
+    );
     expect(mocks.dispatch).toHaveBeenCalledWith({
       type: "connection.selected",
       connectionId: "conn-2",
@@ -241,6 +245,47 @@ describe("A2AClientPage", () => {
     expect(screen.getAllByText("Discovered").length).toBeGreaterThan(0);
     expect(screen.getByText("Discovery failed")).toBeInTheDocument();
     expect(screen.getAllByText(/Last checked/).length).toBeGreaterThan(0);
+  });
+
+  it("opens and closes the second connection agent card without changing selection", async () => {
+    const user = userEvent.setup();
+
+    render(<A2AClientPage />);
+
+    await user.click(
+      screen.getByRole("button", { name: "View agent card for Second Agent" }),
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: /agent card/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Agent card: Second Agent" }),
+    ).toBeInTheDocument();
+    expect(mocks.dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "connection.selected" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(
+      screen.queryByRole("dialog", { name: /agent card/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("refreshes the connection shown in the agent card modal", async () => {
+    const user = userEvent.setup();
+
+    render(<A2AClientPage />);
+
+    await user.click(
+      screen.getByRole("button", { name: "View agent card for Second Agent" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Fetch agent card" }));
+
+    expect(mocks.refreshAgentCard).toHaveBeenCalledWith(
+      currentClient.state.connections[1],
+    );
   });
 
   it("consumes refresh failures while keeping the client UI stable", async () => {
