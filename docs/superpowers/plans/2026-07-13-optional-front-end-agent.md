@@ -16,7 +16,12 @@
 - Streaming orchestration route: `5c871e2`
 - Agent session persistence: `c349198`
 - Optional agent-mode UI: `65daf35`
-- Deployment documentation and final verification: in progress
+- Deployment documentation: `143cfae`
+- Final verification (2026-07-13): 27 test files and 154 tests passed; lint
+  clean; production build completed and listed `/api/agent`; focused route,
+  transport, and chat smoke suite passed 16 tests; browser toggle and persisted
+  agent session verified in Firefox. Live model/delegation invocation was not run
+  because neither `AI_GATEWAY_API_KEY` nor `VERCEL_OIDC_TOKEN` was available.
 
 ## Global Constraints
 
