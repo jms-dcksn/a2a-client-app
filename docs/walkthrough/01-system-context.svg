@@ -24,7 +24,7 @@
   <text x="112" y="476" class="small">safe metadata and chat state</text>
   <rect x="82" y="548" width="270" height="112" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="112" y="590" class="label" fill="#b91c1c">HTTP-only cookie</text>
-  <text x="112" y="621" class="small">outside browser-readable state</text>
+  <text x="112" y="621" class="small">not browser-readable</text>
 
   <rect x="430" y="135" width="350" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="455" y="176" class="boundary-title" fill="#6d28d9">Next.js server boundary</text>
@@ -45,7 +45,9 @@
   <rect x="858" y="292" width="349" height="68" rx="12" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="888" y="334" class="body">Bearer middleware</text>
   <rect x="858" y="379" width="205" height="76" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="875" y="410" class="body">Unary JSON-RPC</text><text x="875" y="438" class="small">SendMessage</text>
+  <text x="875" y="402" class="small">Unary JSON-RPC</text>
+  <text x="875" y="425" class="small">SendMessage</text>
+  <text x="875" y="448" class="small">current route</text>
   <rect x="1080" y="379" width="127" height="76" rx="12" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="9 7"/>
   <text x="1094" y="410" class="body">HTTP+JSON</text><text x="1094" y="438" class="small">unused route</text>
   <rect x="858" y="476" width="349" height="68" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
