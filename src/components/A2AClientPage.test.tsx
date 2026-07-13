@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   retryMessage: vi.fn(),
   saveConnectionAndDiscover: vi.fn(),
   sendMessage: vi.fn(),
+  testConnection: vi.fn(),
 }));
 
 let currentClient: ReturnType<typeof createClient>;
@@ -89,6 +90,7 @@ function createClient(overrides: Partial<ReturnType<typeof createClient>> = {}) 
     retryMessage: mocks.retryMessage,
     createSession: mocks.createSession,
     sendMessage: mocks.sendMessage,
+    testConnection: mocks.testConnection,
     ...overrides,
   };
 }
@@ -207,5 +209,37 @@ describe("A2AClientPage", () => {
       screen.getByRole("button", { name: "Edit affected connection" }),
     );
     expect(screen.getByLabelText("Name")).toHaveValue("UiPath Web Search Agent");
+  });
+
+  it("renders discovery success, failure, and last-checked status", () => {
+    const available = createConnection({
+      discoveryStatus: "available",
+      lastCheckedAt: "2026-07-10T12:00:00.000Z",
+      agentCard: { name: "Discovered Agent", skills: [] },
+    });
+    const failed = createConnection({
+      id: "conn-2",
+      name: "Failed Agent",
+      discoveryStatus: "failed",
+      lastCheckedAt: "2026-07-10T12:01:00.000Z",
+    });
+    currentClient = createClient({
+      state: {
+        connections: [available, failed],
+        sessions: [],
+        messages: [],
+        selectedConnectionId: available.id,
+      },
+      selectedConnection: available,
+      selectedSession: undefined,
+      visibleSessions: [],
+      visibleMessages: [],
+    });
+
+    render(<A2AClientPage />);
+
+    expect(screen.getAllByText("Discovered").length).toBeGreaterThan(0);
+    expect(screen.getByText("Discovery failed")).toBeInTheDocument();
+    expect(screen.getAllByText(/Last checked/).length).toBeGreaterThan(0);
   });
 });

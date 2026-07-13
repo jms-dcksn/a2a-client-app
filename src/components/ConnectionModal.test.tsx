@@ -24,7 +24,7 @@ describe("ConnectionModal", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
 
     const { rerender } = render(
-      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} onTest={vi.fn()} open />,
     );
 
     expect(screen.getByLabelText("Name")).toHaveValue("Agent One");
@@ -45,6 +45,7 @@ describe("ConnectionModal", () => {
         })}
         onClose={onClose}
         onSave={onSave}
+        onTest={vi.fn()}
         open
       />,
     );
@@ -61,7 +62,7 @@ describe("ConnectionModal", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
 
     const { rerender } = render(
-      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} onTest={vi.fn()} open />,
     );
 
     await user.clear(screen.getByLabelText("Name"));
@@ -69,8 +70,8 @@ describe("ConnectionModal", () => {
     await user.clear(screen.getByLabelText("Base URL"));
     await user.type(screen.getByLabelText("Base URL"), "https://edited.example.com");
 
-    rerender(<ConnectionModal onClose={onClose} onSave={onSave} open={false} />);
-    rerender(<ConnectionModal onClose={onClose} onSave={onSave} open />);
+    rerender(<ConnectionModal onClose={onClose} onSave={onSave} onTest={vi.fn()} open={false} />);
+    rerender(<ConnectionModal onClose={onClose} onSave={onSave} onTest={vi.fn()} open />);
 
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Base URL")).toHaveValue("");
@@ -95,13 +96,68 @@ describe("ConnectionModal", () => {
     const onSave = vi.fn().mockRejectedValue(new Error("Save failed"));
 
     render(
-      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} open />,
+      <ConnectionModal connection={createConnection()} onClose={onClose} onSave={onSave} onTest={vi.fn()} open />,
     );
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
     expect(screen.getByRole("heading", { name: "Agent connection" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a successful public discovery test without closing the modal", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onTest = vi.fn().mockResolvedValue({
+      name: "Discovered Agent",
+      skills: [],
+    });
+
+    render(
+      <ConnectionModal
+        onClose={onClose}
+        onSave={vi.fn()}
+        onTest={onTest}
+        open
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Name"), "Temporary Agent");
+    await user.type(
+      screen.getByLabelText("Base URL"),
+      "https://temporary.example.com",
+    );
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Connected to Discovered Agent",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a public discovery test failure without closing the modal", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onTest = vi.fn().mockRejectedValue(new Error("Discovery failed"));
+
+    render(
+      <ConnectionModal
+        onClose={onClose}
+        onSave={vi.fn()}
+        onTest={onTest}
+        open
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Name"), "Temporary Agent");
+    await user.type(
+      screen.getByLabelText("Base URL"),
+      "https://temporary.example.com",
+    );
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Discovery failed");
     expect(onClose).not.toHaveBeenCalled();
   });
 });

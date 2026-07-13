@@ -421,4 +421,27 @@ describe("useA2AClient", () => {
       content: "Retry succeeded",
     });
   });
+
+  it("tests public discovery without persisting the connection", async () => {
+    mocks.loadClientState.mockReturnValue(EMPTY_STATE);
+    mocks.fetchAgentCard.mockResolvedValueOnce({
+      name: "Discovered Agent",
+      skills: [],
+    });
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+
+    await expect(
+      result.current.testConnection({
+        name: "Temporary Agent",
+        baseUrl: "https://temporary.example.com",
+        authMode: "none",
+      }),
+    ).resolves.toMatchObject({ name: "Discovered Agent" });
+    expect(mocks.saveConnection).not.toHaveBeenCalled();
+    expect(result.current.state.connections).toEqual([]);
+  });
 });

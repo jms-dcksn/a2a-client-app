@@ -91,6 +91,7 @@ export function A2AClientPage() {
         connection={editingConnection}
         onClose={() => setModalOpen(false)}
         onSave={client.saveConnectionAndDiscover}
+        onTest={client.testConnection}
         open={modalOpen}
       />
     </main>

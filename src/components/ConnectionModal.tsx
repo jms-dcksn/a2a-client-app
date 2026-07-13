@@ -2,13 +2,33 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { ConnectionInput, ConnectionMetadata } from "@/lib/types";
+import type {
+  AgentCardSummary,
+  ConnectionInput,
+  ConnectionMetadata,
+} from "@/lib/types";
 
 interface ConnectionModalProps {
   open: boolean;
   connection?: ConnectionMetadata;
   onClose: () => void;
   onSave: (input: ConnectionInput) => Promise<void>;
+  onTest: (input: ConnectionInput) => Promise<AgentCardSummary>;
+}
+
+function readConnectionInput(
+  form: HTMLFormElement,
+  connection?: ConnectionMetadata,
+): ConnectionInput {
+  const formData = new FormData(form);
+  const bearerToken = String(formData.get("bearerToken") ?? "").trim();
+  return {
+    id: connection?.id,
+    name: String(formData.get("name") ?? ""),
+    baseUrl: String(formData.get("baseUrl") ?? ""),
+    authMode: bearerToken || connection?.hasToken ? "bearer" : "none",
+    bearerToken: bearerToken || undefined,
+  };
 }
 
 export function ConnectionModal({
@@ -16,10 +36,15 @@ export function ConnectionModal({
   connection,
   onClose,
   onSave,
+  onTest,
 }: ConnectionModalProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isSaving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>();
+  const [isTesting, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<
+    { tone: "success" | "error"; message: string } | undefined
+  >();
 
   useEffect(() => {
     if (!open || !formRef.current) {
@@ -45,6 +70,7 @@ export function ConnectionModal({
     baseUrlInput.value = connection?.baseUrl ?? "";
     bearerTokenInput.value = "";
     setSubmitError(undefined);
+    setTestResult(undefined);
   }, [connection, open]);
 
   if (!open) {
@@ -57,18 +83,7 @@ export function ConnectionModal({
     setSubmitError(undefined);
 
     try {
-      const formData = new FormData(event.currentTarget);
-      const name = String(formData.get("name") ?? "");
-      const baseUrl = String(formData.get("baseUrl") ?? "");
-      const bearerToken = String(formData.get("bearerToken") ?? "").trim();
-
-      await onSave({
-        id: connection?.id,
-        name,
-        baseUrl,
-        authMode: bearerToken.trim() || connection?.hasToken ? "bearer" : "none",
-        bearerToken: bearerToken.trim() || undefined,
-      });
+      await onSave(readConnectionInput(event.currentTarget, connection));
       onClose();
     } catch (cause) {
       setSubmitError(
@@ -76,6 +91,26 @@ export function ConnectionModal({
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function test(): Promise<void> {
+    if (!formRef.current) {
+      return;
+    }
+
+    setTesting(true);
+    setTestResult(undefined);
+    try {
+      const card = await onTest(readConnectionInput(formRef.current, connection));
+      setTestResult({ tone: "success", message: `Connected to ${card.name}` });
+    } catch (cause) {
+      setTestResult({
+        tone: "error",
+        message: cause instanceof Error ? cause.message : "Connection test failed",
+      });
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -125,6 +160,27 @@ export function ConnectionModal({
               {submitError}
             </p>
           ) : null}
+          <div className="space-y-2">
+            <button
+              className="rounded-md border border-slate-300 px-3 py-2 text-sm disabled:opacity-60"
+              disabled={isSaving || isTesting}
+              onClick={() => void test()}
+              type="button"
+            >
+              {isTesting ? "Testing..." : "Test connection"}
+            </button>
+            <p className="text-xs text-slate-500">
+              Tests public agent-card discovery. Bearer authentication is validated when you send a message.
+            </p>
+            {testResult ? (
+              <p
+                className={testResult.tone === "success" ? "text-sm text-emerald-700" : "text-sm text-rose-700"}
+                role={testResult.tone === "success" ? "status" : "alert"}
+              >
+                {testResult.message}
+              </p>
+            ) : null}
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               className="rounded-md border border-slate-300 px-3 py-2 text-sm"
@@ -135,7 +191,7 @@ export function ConnectionModal({
             </button>
             <button
               className="rounded-md bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-              disabled={isSaving}
+              disabled={isSaving || isTesting}
               type="submit"
             >
               Save

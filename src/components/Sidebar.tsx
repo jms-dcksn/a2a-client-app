@@ -31,7 +31,17 @@ export function Sidebar(props: SidebarProps) {
         </button>
       </div>
       <div className="space-y-2 p-3">
-        {props.connections.map((connection) => (
+        {props.connections.map((connection) => {
+          const discoveryStatus =
+            connection.discoveryStatus ||
+            (connection.agentCard ? "available" : "not_checked");
+          const discoveryLabel = {
+            not_checked: "Not checked",
+            available: "Discovered",
+            failed: "Discovery failed",
+          }[discoveryStatus];
+
+          return (
           <div
             className={`rounded-lg border p-3 ${
               props.selectedConnectionId === connection.id ? "border-slate-900" : "border-slate-200"
@@ -46,10 +56,23 @@ export function Sidebar(props: SidebarProps) {
               <div className="truncate text-sm font-medium text-slate-950">{connection.name}</div>
               <div className="truncate text-xs text-slate-500">{connection.baseUrl}</div>
             </button>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <StatusBadge tone={connection.hasToken ? "success" : "warning"}>
-                {connection.hasToken ? "Token saved" : "Token needed"}
-              </StatusBadge>
+            <div className="mt-3 flex items-start justify-between gap-2">
+              <div className="flex flex-wrap gap-1">
+                <StatusBadge tone={connection.hasToken ? "success" : "warning"}>
+                  {connection.hasToken ? "Token saved" : "Token needed"}
+                </StatusBadge>
+                <StatusBadge
+                  tone={
+                    discoveryStatus === "available"
+                      ? "success"
+                      : discoveryStatus === "failed"
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {discoveryLabel}
+                </StatusBadge>
+              </div>
               <div className="flex gap-1">
                 <button
                   className="rounded-md p-1.5 hover:bg-slate-100"
@@ -69,8 +92,14 @@ export function Sidebar(props: SidebarProps) {
                 </button>
               </div>
             </div>
+            {connection.lastCheckedAt ? (
+              <div className="mt-2 text-xs text-slate-500">
+                Last checked {new Date(connection.lastCheckedAt).toLocaleString()}
+              </div>
+            ) : null}
           </div>
-        ))}
+          );
+        })}
       </div>
       <div className="flex items-center justify-between border-y border-slate-200 px-4 py-2">
         <span className="text-xs font-medium uppercase text-slate-500">Sessions</span>

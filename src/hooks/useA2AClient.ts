@@ -12,6 +12,7 @@ import {
 import { clientReducer, createSessionTitle } from "@/lib/client/state";
 import { loadClientState, saveClientState } from "@/lib/local-store";
 import type {
+  AgentCardSummary,
   ChatMessage,
   ClientState,
   ConnectionInput,
@@ -319,6 +320,20 @@ export function useA2AClient() {
     }
   }
 
+  async function testConnection(input: ConnectionInput): Promise<AgentCardSummary> {
+    const now = new Date().toISOString();
+    return fetchAgentCard({
+      id: input.id || crypto.randomUUID(),
+      name: input.name.trim(),
+      baseUrl: input.baseUrl.trim(),
+      authMode: input.authMode,
+      hasToken: Boolean(input.bearerToken),
+      createdAt: now,
+      updatedAt: now,
+      discoveryStatus: "not_checked",
+    });
+  }
+
   return {
     state,
     isReady,
@@ -334,5 +349,6 @@ export function useA2AClient() {
     createSession,
     sendMessage,
     retryMessage,
+    testConnection,
   };
 }

@@ -1205,7 +1205,7 @@ git commit -m "feat: add client recovery actions"
 - Consumes: public `/api/agent-card`, `DiscoveryStatus`, and `lastCheckedAt`.
 - Produces: `testConnection(input): Promise<AgentCardSummary>`.
 
-- [ ] **Step 1: Write a failing hook test proving test does not persist**
+- [x] **Step 1: Write a failing hook test proving test does not persist**
 
 Call `testConnection` with name and base URL. Resolve `fetchAgentCard` with a
 card, then assert:
@@ -1218,13 +1218,13 @@ expect(mocks.saveConnection).not.toHaveBeenCalled();
 expect(result.current.state.connections).toEqual([]);
 ```
 
-- [ ] **Step 2: Write failing modal tests for test success and failure**
+- [x] **Step 2: Write failing modal tests for test success and failure**
 
 Add an `onTest` mock. Fill Name and Base URL, click Test connection, and assert
 `Connected to Discovered Agent` appears. Reject the mock and assert the failure
 appears inline without closing the modal.
 
-- [ ] **Step 3: Write failing status rendering assertions**
+- [x] **Step 3: Write failing status rendering assertions**
 
 In page or focused component tests, render connections for each status and
 assert:
@@ -1235,7 +1235,7 @@ expect(screen.getByText("Discovery failed")).toBeInTheDocument();
 expect(screen.getByText(/Last checked/)).toBeInTheDocument();
 ```
 
-- [ ] **Step 4: Run focused tests and verify they fail**
+- [x] **Step 4: Run focused tests and verify they fail**
 
 ```bash
 npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.tsx src/components/A2AClientPage.test.tsx
@@ -1243,7 +1243,7 @@ npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.
 
 Expected: FAIL because test discovery and status copy are absent.
 
-- [ ] **Step 5: Add a temporary safe connection builder in the hook**
+- [x] **Step 5: Add a temporary safe connection builder in the hook**
 
 Implement:
 
@@ -1266,7 +1266,7 @@ async function testConnection(input: ConnectionInput): Promise<AgentCardSummary>
 Return it from `useA2AClient`. The bearer token remains unused because v1
 discovery is public.
 
-- [ ] **Step 6: Add Test connection to the modal**
+- [x] **Step 6: Add Test connection to the modal**
 
 Extend props:
 
@@ -1323,7 +1323,7 @@ Add independent `isTesting` and `testResult` state. Render:
 
 Render success or failure with `role="status"` or `role="alert"`.
 
-- [ ] **Step 7: Render discovery and last-checked state**
+- [x] **Step 7: Render discovery and last-checked state**
 
 Use this fallback wherever status is rendered:
 
@@ -1350,12 +1350,12 @@ Render auth and discovery as separate badges. If `lastCheckedAt` exists, render:
 
 Use the same status in `Sidebar` and `AgentCardPanel`.
 
-- [ ] **Step 8: Wire the modal test callback**
+- [x] **Step 8: Wire the modal test callback**
 
 Pass `client.testConnection` from `A2AClientPage` to `ConnectionModal`. Update
 the component mocks and fixtures.
 
-- [ ] **Step 9: Run focused and full tests**
+- [x] **Step 9: Run focused and full tests**
 
 ```bash
 npm test -- src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.test.tsx src/components/A2AClientPage.test.tsx
@@ -1364,7 +1364,7 @@ npm test
 
 Expected: all tests PASS; test discovery does not call `saveConnection`.
 
-- [ ] **Step 10: Commit discovery UI**
+- [x] **Step 10: Commit discovery UI**
 
 ```bash
 git add src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx src/components/ConnectionModal.tsx src/components/ConnectionModal.test.tsx src/components/Sidebar.tsx src/components/AgentCardPanel.tsx src/components/A2AClientPage.tsx src/components/A2AClientPage.test.tsx
