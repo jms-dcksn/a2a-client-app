@@ -4,14 +4,14 @@
   <defs>
     <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker>
     <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
-    <style>text{font-family:Inter,Arial,sans-serif;fill:#172033}.heading{font-size:27px;font-weight:700}.zone-title{font-size:22px;font-weight:700}.body{font-size:17px}.small{font-size:16px}.label{font-size:16px;font-weight:700}.flow{fill:none;stroke-width:4;stroke-linecap:round}.safe{fill:none;stroke-width:3;stroke-linecap:round}</style>
+    <style>text{font-family:Inter,Arial,sans-serif}.heading{font-size:27px;font-weight:700}.zone-title{font-size:22px;font-weight:700}.body{font-size:17px}.small{font-size:16px}.label{font-size:16px;font-weight:700}.flow{fill:none;stroke-width:4;stroke-linecap:round}.safe{fill:none;stroke-width:3;stroke-linecap:round}</style>
   </defs>
   <rect width="1600" height="1000" fill="#ffffff"/>
-  <text x="70" y="62" class="heading">A2A client state and security boundaries</text>
-  <text x="70" y="94" class="body">Secrets remain outside browser-readable state and credentials stay scoped to distinct trust zones</text>
+  <text x="70" y="62" class="heading" fill="#172033">A2A client state and security boundaries</text>
+  <text x="70" y="94" class="body" fill="#172033">Secrets remain outside persisted browser-readable state and credentials stay scoped to distinct trust zones</text>
 
   <rect x="55" y="135" width="455" height="650" rx="20" fill="#eff6ff" stroke="#2563eb" stroke-width="4"/>
-  <text x="80" y="176" class="zone-title" fill="#1d4ed8">Browser-readable</text>
+  <text x="80" y="176" class="zone-title" fill="#1d4ed8">Browser — safe persisted state</text>
   <rect x="82" y="210" width="401" height="230" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
   <text x="110" y="250" class="label">React state and localStorage</text>
   <text x="110" y="287" class="body">Safe connection metadata</text>
@@ -20,12 +20,12 @@
   <text x="110" y="386" class="body">a2aTaskId</text>
   <text x="110" y="419" class="body">a2aContextId</text>
   <rect x="82" y="475" width="401" height="115" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
-  <text x="110" y="515" class="label">Safe connection response</text>
+  <text x="110" y="515" class="label">3. /api/connections safe response</text>
   <text x="110" y="548" class="body">Contains metadata; never returns bearer token</text>
   <text x="110" y="576" class="small">Token remains inaccessible to browser JavaScript</text>
   <rect x="82" y="625" width="401" height="105" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
-  <text x="110" y="665" class="label" fill="#b91c1c">User-entered A2A bearer token</text>
-  <text x="110" y="698" class="body">Sent once to /api/connections</text>
+  <text x="110" y="665" class="label" fill="#b91c1c">Transient bearer-token form input</text>
+  <text x="110" y="698" class="body" fill="#b91c1c">Sent once to /api/connections — never persisted</text>
 
   <rect x="570" y="135" width="475" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="595" y="176" class="zone-title" fill="#6d28d9">Next.js server-readable</text>
@@ -64,14 +64,13 @@
   <text x="500" y="385" class="label" fill="#b91c1c">1. bearer token enters</text>
   <path d="M 807 304 V 335" class="flow" stroke="#dc2626" marker-end="url(#arrow-red)"/>
   <text x="824" y="325" class="label" fill="#b91c1c">2. seal</text>
-  <path d="M 598 530 C 555 530, 535 530, 483 530" class="safe" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
-  <text x="500" y="510" class="small" fill="#1d4ed8">3. safe response; no token</text>
+  <path d="M 598 257 C 548 257, 548 532, 483 532" class="safe" stroke="#2563eb" marker-end="url(#arrow-blue)"/>
   <path d="M 1017 745 C 1060 745, 1075 285, 1133 285" class="flow" stroke="#dc2626" marker-end="url(#arrow-red)"/>
   <text x="1043" y="625" class="label" fill="#b91c1c">4. Authorization: Bearer</text>
   <text x="1043" y="652" class="small" fill="#b91c1c">server-to-server only</text>
 
   <rect x="55" y="825" width="1490" height="120" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-  <text x="80" y="858" class="label">Security rule</text>
-  <text x="80" y="892" class="body">Red outlines and arrows identify credential-bearing storage or movement. The browser stores only safe state.</text>
-  <text x="80" y="923" class="body">The A2A credential authenticates the Next.js caller; the separate UiPath OAuth credential authorizes remote downstream access.</text>
+  <text x="80" y="858" class="label" fill="#172033">Security rule</text>
+  <text x="80" y="892" class="body" fill="#172033">Red outlines and arrows identify credential-bearing storage or movement. Transient form input is never persisted.</text>
+  <text x="80" y="923" class="body" fill="#172033">The A2A credential authenticates the Next.js caller; the separate UiPath OAuth credential authorizes remote downstream access.</text>
 </svg>
