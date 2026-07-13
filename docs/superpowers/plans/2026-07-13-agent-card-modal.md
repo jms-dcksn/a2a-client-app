@@ -41,7 +41,7 @@
 - Changes: `refreshAgentCard(connection: ConnectionMetadata): Promise<AgentCardDiscoveryResult>` and rejects after recording discovery failure.
 - Extends: `ConnectionMetadata.rawAgentCard?: RawAgentCard` and the `agent-card.saved` reducer action.
 
-- [ ] **Step 1: Add failing API and client contract tests**
+- [x] **Step 1: Add failing API and client contract tests**
 
 Extend the route test's successful expectation so the response includes the original document:
 
@@ -69,13 +69,13 @@ await expect(response.json()).resolves.toEqual({
 
 Add a client API test that mocks `/api/agent-card`, calls `fetchAgentCard(connection)`, and expects both `agentCard` and `rawAgentCard` to be returned unchanged.
 
-- [ ] **Step 2: Run the API contract tests and verify RED**
+- [x] **Step 2: Run the API contract tests and verify RED**
 
 Run: `npm test -- src/app/api/agent-card/route.test.ts src/lib/client/api.test.ts`
 
 Expected: FAIL because the route omits `rawAgentCard` and `fetchAgentCard` returns only the summary.
 
-- [ ] **Step 3: Implement the discovery result contract**
+- [x] **Step 3: Implement the discovery result contract**
 
 Add these types in `src/lib/types.ts`:
 
@@ -114,13 +114,13 @@ export async function fetchAgentCard(
 }
 ```
 
-- [ ] **Step 4: Run the API contract tests and verify GREEN**
+- [x] **Step 4: Run the API contract tests and verify GREEN**
 
 Run: `npm test -- src/app/api/agent-card/route.test.ts src/lib/client/api.test.ts`
 
 Expected: both test files pass.
 
-- [ ] **Step 5: Add failing reducer and local-storage tests**
+- [x] **Step 5: Add failing reducer and local-storage tests**
 
 Update the `agent-card.saved` reducer test to dispatch:
 
@@ -145,13 +145,13 @@ const rawAgentCard = {
 - Load an older connection with `agentCard` but no `rawAgentCard` as `available` with `rawAgentCard` undefined.
 - Clear both card fields when the runtime default's base URL changes.
 
-- [ ] **Step 6: Run state persistence tests and verify RED**
+- [x] **Step 6: Run state persistence tests and verify RED**
 
 Run: `npm test -- src/lib/client/state.test.ts src/lib/local-store.test.ts`
 
 Expected: FAIL because the action and sanitizer do not preserve `rawAgentCard`.
 
-- [ ] **Step 7: Implement reducer and local-storage persistence**
+- [x] **Step 7: Implement reducer and local-storage persistence**
 
 Extend the reducer action:
 
@@ -180,13 +180,13 @@ function sanitizeRawAgentCard(value: unknown): RawAgentCard | undefined {
 
 Return `rawAgentCard: sanitizeRawAgentCard(record.rawAgentCard)` from `sanitizeConnection`. In `mergeRuntimeDefault`, preserve `rawAgentCard` only when `sameBaseUrl` is true and clear it otherwise.
 
-- [ ] **Step 8: Run state persistence tests and verify GREEN**
+- [x] **Step 8: Run state persistence tests and verify GREEN**
 
 Run: `npm test -- src/lib/client/state.test.ts src/lib/local-store.test.ts`
 
 Expected: both test files pass.
 
-- [ ] **Step 9: Add failing coordinator discovery tests**
+- [x] **Step 9: Add failing coordinator discovery tests**
 
 Update discovery mocks to resolve an `AgentCardDiscoveryResult`:
 
@@ -204,13 +204,13 @@ Add tests proving that `refreshAgentCard(connection)`:
 
 Update the existing `testConnection` assertion to expect only `discovery.agentCard`.
 
-- [ ] **Step 10: Run coordinator tests and verify RED**
+- [x] **Step 10: Run coordinator tests and verify RED**
 
 Run: `npm test -- src/hooks/useA2AClient.test.tsx`
 
 Expected: FAIL because the coordinator treats the discovery result as an `AgentCardSummary` and swallows refresh failures.
 
-- [ ] **Step 11: Implement coordinator result handling**
+- [x] **Step 11: Implement coordinator result handling**
 
 In each successful discovery path, destructure and dispatch both representations:
 
@@ -227,13 +227,13 @@ dispatch({
 
 Keep `saveConnectionAndDiscover`'s existing behavior of saving the connection even if discovery fails. Change `refreshAgentCard` to return the successful discovery result and, in its catch block, dispatch failure state, set the page error, and `throw cause`. Change `testConnection` to return `(await fetchAgentCard(temporaryConnection)).agentCard`.
 
-- [ ] **Step 12: Run coordinator tests and verify GREEN**
+- [x] **Step 12: Run coordinator tests and verify GREEN**
 
 Run: `npm test -- src/hooks/useA2AClient.test.tsx`
 
 Expected: the coordinator test file passes.
 
-- [ ] **Step 13: Commit the discovery data layer**
+- [x] **Step 13: Commit the discovery data layer**
 
 ```bash
 git add src/lib/types.ts src/app/api/agent-card/route.ts src/app/api/agent-card/route.test.ts src/lib/client/api.ts src/lib/client/api.test.ts src/lib/client/state.ts src/lib/client/state.test.ts src/lib/local-store.ts src/lib/local-store.test.ts src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx
@@ -252,7 +252,7 @@ git commit -m "feat: preserve raw A2A agent cards"
 - Consumes: `connection?: ConnectionMetadata`, `open: boolean`, `onClose(): void`, and `onRefresh(connection: ConnectionMetadata): Promise<AgentCardDiscoveryResult>`.
 - Produces: an accessible dialog with summary, raw disclosure, empty, loading, and inline error states.
 
-- [ ] **Step 1: Write failing modal rendering tests**
+- [x] **Step 1: Write failing modal rendering tests**
 
 Create tests that render a discovered connection containing provider, version, both interface URLs, two skills, and raw JSON. Assert:
 
@@ -267,7 +267,7 @@ expect(screen.getByText(/"supportedInterfaces"/)).toBeInTheDocument();
 
 Also assert the close control receives focus when the modal opens and invokes `onClose` when clicked.
 
-- [ ] **Step 2: Write failing empty, refresh, and failure tests**
+- [x] **Step 2: Write failing empty, refresh, and failure tests**
 
 For a connection without a card, assert `Fetch agent card` is present. Click it and assert `onRefresh(connection)` is called and the button reads `Fetching...` while pending.
 
@@ -275,13 +275,13 @@ Reject refresh with `new Error("Discovery failed")` and assert an inline alert c
 
 For a normalized card without `rawAgentCard`, assert the Raw JSON section explains `Refresh to capture the raw agent card.`
 
-- [ ] **Step 3: Run modal tests and verify RED**
+- [x] **Step 3: Run modal tests and verify RED**
 
 Run: `npm test -- src/components/AgentCardModal.test.tsx`
 
 Expected: FAIL because `AgentCardModal` does not exist.
 
-- [ ] **Step 4: Implement the modal**
+- [x] **Step 4: Implement the modal**
 
 Create a client component with this prop contract:
 
@@ -312,13 +312,13 @@ Render:
 
 The header contains `Agent card: ${connection.agentCard?.name || connection.name}` and the labelled close button. The body renders discovery status, base URL, timestamp, optional description/provider/version/interfaces, skill cards, and a native `<details>` disclosure with `JSON.stringify(connection.rawAgentCard, null, 2)` inside a wrapping `<pre>`. When no summary exists, render `No agent card has been discovered for this connection.` and `Fetch agent card`.
 
-- [ ] **Step 5: Run modal tests and verify GREEN**
+- [x] **Step 5: Run modal tests and verify GREEN**
 
 Run: `npm test -- src/components/AgentCardModal.test.tsx`
 
 Expected: all modal tests pass.
 
-- [ ] **Step 6: Commit the modal**
+- [x] **Step 6: Commit the modal**
 
 ```bash
 git add src/components/AgentCardModal.tsx src/components/AgentCardModal.test.tsx
@@ -339,7 +339,7 @@ git commit -m "feat: add agent card detail modal"
 - Consumes: `AgentCardModal` and `client.refreshAgentCard(connection)`.
 - Preserves: existing selection, editing, deletion, and session callbacks.
 
-- [ ] **Step 1: Add failing page integration tests**
+- [x] **Step 1: Add failing page integration tests**
 
 Add a test that clicks `View agent card for Second Agent` and asserts:
 
@@ -353,13 +353,13 @@ expect(mocks.dispatch).not.toHaveBeenCalledWith(
 
 Assert Close removes the dialog. Add a refresh test that clicks `Fetch agent card` and expects `mocks.refreshAgentCard` to receive the second connection. Add a test that the existing header Refresh control consumes a rejected refresh promise without producing an unhandled rejection.
 
-- [ ] **Step 2: Run page tests and verify RED**
+- [x] **Step 2: Run page tests and verify RED**
 
 Run: `npm test -- src/components/A2AClientPage.test.tsx`
 
 Expected: FAIL because the sidebar view action and modal wiring do not exist.
 
-- [ ] **Step 3: Implement sidebar and page wiring**
+- [x] **Step 3: Implement sidebar and page wiring**
 
 Add `FileJson2` to the sidebar icon imports and add this prop:
 
@@ -397,13 +397,13 @@ Change the header refresh handler to explicitly consume the expected rejection:
 void client.refreshAgentCard(client.selectedConnection).catch(() => undefined);
 ```
 
-- [ ] **Step 4: Run page tests and verify GREEN**
+- [x] **Step 4: Run page tests and verify GREEN**
 
 Run: `npm test -- src/components/A2AClientPage.test.tsx`
 
 Expected: all page tests pass.
 
-- [ ] **Step 5: Commit sidebar and page integration**
+- [x] **Step 5: Commit sidebar and page integration**
 
 ```bash
 git add src/components/Sidebar.tsx src/components/A2AClientPage.tsx src/components/A2AClientPage.test.tsx
@@ -421,25 +421,25 @@ git commit -m "feat: open agent cards from the sidebar"
 - Consumes: all feature behavior from Tasks 1-3.
 - Produces: a verified feature branch ready for integration.
 
-- [ ] **Step 1: Run the complete test suite**
+- [x] **Step 1: Run the complete test suite**
 
 Run: `npm test`
 
 Expected: all tests pass with zero failures.
 
-- [ ] **Step 2: Run lint**
+- [x] **Step 2: Run lint**
 
 Run: `npm run lint`
 
 Expected: ESLint exits successfully with no errors.
 
-- [ ] **Step 3: Run the production build**
+- [x] **Step 3: Run the production build**
 
 Run: `npm run build`
 
 Expected: Next.js compiles, completes TypeScript checking, and generates all routes successfully.
 
-- [ ] **Step 4: Review the feature diff**
+- [x] **Step 4: Review the feature diff**
 
 Run: `git diff main...HEAD --check`
 
@@ -447,7 +447,7 @@ Expected: no whitespace errors.
 
 Confirm the diff contains only the raw discovery contract, local persistence, modal, sidebar/page wiring, tests, and plan tracking.
 
-- [ ] **Step 5: Mark the plan complete and commit tracking**
+- [x] **Step 5: Mark the plan complete and commit tracking**
 
 Change every completed checkbox in this plan from `[ ]` to `[x]`, then run:
 
