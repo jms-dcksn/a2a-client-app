@@ -24,10 +24,15 @@ are never returned to browser-readable state.
 
 ## Vercel
 
-Set `A2A_COOKIE_SECRET` in the Vercel project environment before deploying.
-Add the optional `A2A_DEFAULT_AGENT_NAME`, `A2A_DEFAULT_AGENT_URL`, and
-`A2A_DEFAULT_AGENT_BEARER_TOKEN` variables only if you want Vercel to preseed a
-default agent connection.
+1. Link the project with `vercel link`.
+2. Add `A2A_COOKIE_SECRET` for Production, Preview, and Development using the
+   protected Vercel prompt or dashboard.
+3. Optionally add `A2A_DEFAULT_AGENT_NAME`, `A2A_DEFAULT_AGENT_URL`, and
+   `A2A_DEFAULT_AGENT_BEARER_TOKEN`.
+4. Deploy with `vercel --prod`.
+
+Never commit or print environment secret values. The runtime config endpoint
+returns only safe connection metadata and token presence.
 
 ## Verify
 

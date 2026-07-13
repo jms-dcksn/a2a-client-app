@@ -1382,7 +1382,7 @@ git commit -m "feat: show connection discovery status"
 - Consumes: installed Next.js 16 `turbopack.root` option.
 - Produces: warning-free app-root detection and concise deployment instructions.
 
-- [ ] **Step 1: Read the installed Turbopack root documentation**
+- [x] **Step 1: Read the installed Turbopack root documentation**
 
 ```bash
 sed -n '1,220p' node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/turbopack.md
@@ -1390,7 +1390,7 @@ sed -n '1,220p' node_modules/next/dist/docs/01-app/03-api-reference/05-config/01
 
 Expected: `turbopack.root` must be an absolute application directory.
 
-- [ ] **Step 2: Pin the application root**
+- [x] **Step 2: Pin the application root**
 
 Change `next.config.ts` to:
 
@@ -1406,7 +1406,7 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-- [ ] **Step 3: Keep the README concise and operational**
+- [x] **Step 3: Keep the README concise and operational**
 
 Update the Vercel section to include:
 
@@ -1426,7 +1426,7 @@ returns only safe connection metadata and token presence.
 
 Keep the README focused on install, environment, verification, and deployment.
 
-- [ ] **Step 4: Verify the environment example contains names only**
+- [x] **Step 4: Verify the environment example contains names only**
 
 Confirm `.env.local.example` contains no real token or generated secret:
 
@@ -1437,7 +1437,7 @@ git diff --check
 
 Expected: only placeholders are present and `git diff --check` is clean.
 
-- [ ] **Step 5: Run the complete local verification gate**
+- [x] **Step 5: Run the complete local verification gate**
 
 ```bash
 npm test
@@ -1457,7 +1457,7 @@ Expected:
 If sandboxed Turbopack fails while binding an internal port, rerun the same
 build outside the sandbox before diagnosing it as a code failure.
 
-- [ ] **Step 6: Commit build and documentation changes**
+- [x] **Step 6: Commit build and documentation changes**
 
 ```bash
 git add next.config.ts README.md .env.local.example
