@@ -1474,7 +1474,7 @@ git commit -m "docs: finalize vercel release setup"
 - Consumes: a clean verified commit, Vercel CLI authentication, and user-approved environment configuration.
 - Produces: a production deployment URL and release verification evidence.
 
-- [ ] **Step 1: Re-run the release preflight from the app repository**
+- [x] **Step 1: Re-run the release preflight from the app repository**
 
 ```bash
 git status --short --branch
