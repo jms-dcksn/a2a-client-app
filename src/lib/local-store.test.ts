@@ -204,4 +204,72 @@ describe("local-store", () => {
       discoveryStatus: "not_checked",
     });
   });
+
+  it("uses the runtime default when storage is empty", () => {
+    const runtimeDefault = {
+      ...getDefaultConnection(),
+      name: "Environment Agent",
+      baseUrl: "https://environment.example.com",
+      hasToken: true,
+    };
+
+    const loaded = loadClientState(localStorage, runtimeDefault);
+
+    expect(loaded.connections[0]).toMatchObject({
+      id: "default-uipath-web-search-agent",
+      name: "Environment Agent",
+      baseUrl: "https://environment.example.com",
+      hasToken: true,
+    });
+  });
+
+  it("merges a changed runtime default without removing custom connections", () => {
+    const storedDefault = {
+      ...getDefaultConnection(),
+      agentCard: { name: "Old Agent", skills: [] },
+      discoveryStatus: "available" as const,
+      lastCheckedAt: "2026-07-10T00:00:00.000Z",
+    };
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          storedDefault,
+          {
+            id: "custom-agent",
+            name: "Custom Agent",
+            baseUrl: "https://custom.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        ],
+        sessions: [],
+        messages: [],
+      }),
+    );
+    const runtimeDefault = {
+      ...getDefaultConnection(),
+      name: "Environment Agent",
+      baseUrl: "https://environment.example.com",
+      hasToken: true,
+    };
+
+    const loaded = loadClientState(localStorage, runtimeDefault);
+
+    expect(loaded.connections).toHaveLength(2);
+    expect(loaded.connections[0]).toMatchObject({
+      name: "Environment Agent",
+      baseUrl: "https://environment.example.com",
+      hasToken: true,
+      discoveryStatus: "not_checked",
+    });
+    expect(loaded.connections[0].agentCard).toBeUndefined();
+    expect(loaded.connections[0].lastCheckedAt).toBeUndefined();
+    expect(loaded.connections[1]).toMatchObject({
+      id: "custom-agent",
+      name: "Custom Agent",
+    });
+  });
 });

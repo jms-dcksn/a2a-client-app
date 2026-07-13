@@ -5,6 +5,7 @@ import type { ChatMessage, ClientState, ConnectionMetadata } from "@/lib/types";
 const mocks = vi.hoisted(() => ({
   deleteConnection: vi.fn(),
   fetchAgentCard: vi.fn(),
+  fetchAppConfig: vi.fn(),
   loadClientState: vi.fn(),
   saveClientState: vi.fn(),
   saveConnection: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/client/api", () => ({
   deleteConnection: mocks.deleteConnection,
   fetchAgentCard: mocks.fetchAgentCard,
+  fetchAppConfig: mocks.fetchAppConfig,
   saveConnection: mocks.saveConnection,
   sendChatMessage: mocks.sendChatMessage,
 }));
@@ -48,6 +50,12 @@ describe("useA2AClient", () => {
     mocks.loadClientState.mockReturnValue(EMPTY_STATE);
     mocks.deleteConnection.mockResolvedValue(undefined);
     mocks.fetchAgentCard.mockResolvedValue(undefined);
+    mocks.fetchAppConfig.mockResolvedValue({
+      defaultConnection: createConnection({
+        id: "default-uipath-web-search-agent",
+        name: "Default Agent",
+      }),
+    });
     mocks.saveConnection.mockResolvedValue(undefined);
     mocks.sendChatMessage.mockResolvedValue(undefined);
   });
@@ -59,6 +67,28 @@ describe("useA2AClient", () => {
 
     await waitFor(() => {
       expect(mocks.loadClientState).toHaveBeenCalledTimes(1);
+      expect(result.current.isReady).toBe(true);
+    });
+  });
+
+  it("hydrates local state with the runtime default before becoming ready", async () => {
+    const runtimeDefault = createConnection({
+      id: "default-uipath-web-search-agent",
+      name: "Environment Agent",
+      baseUrl: "https://environment.example.com",
+      hasToken: true,
+    });
+    mocks.fetchAppConfig.mockResolvedValue({ defaultConnection: runtimeDefault });
+
+    const { useA2AClient } = await import("./useA2AClient");
+    const { result } = renderHook(() => useA2AClient());
+
+    await waitFor(() => {
+      expect(mocks.fetchAppConfig).toHaveBeenCalledTimes(1);
+      expect(mocks.loadClientState).toHaveBeenCalledWith(
+        window.localStorage,
+        expect.objectContaining({ name: "Environment Agent", hasToken: true }),
+      );
       expect(result.current.isReady).toBe(true);
     });
   });

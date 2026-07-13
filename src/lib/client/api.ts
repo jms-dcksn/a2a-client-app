@@ -6,6 +6,10 @@ import type {
   ConnectionMetadata,
 } from "@/lib/types";
 
+export interface AppConfig {
+  defaultConnection: ConnectionMetadata;
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json();
   if (!response.ok) {
@@ -35,6 +39,15 @@ export async function saveConnection(input: ConnectionInput): Promise<Connection
     }),
   );
   return body.connection;
+}
+
+export async function fetchAppConfig(): Promise<AppConfig> {
+  return readJson<AppConfig>(
+    await fetch("/api/config", {
+      method: "GET",
+      cache: "no-store",
+    }),
+  );
 }
 
 export async function deleteConnection(connectionId: string): Promise<void> {

@@ -439,7 +439,7 @@ git commit -m "feat: track agent discovery status"
 - Consumes: `getServerConfig()`, `safeConnection()`, and `DEFAULT_CONNECTION_ID`.
 - Produces: `GET /api/config`, `AppConfig`, and `fetchAppConfig(): Promise<AppConfig>`.
 
-- [ ] **Step 1: Read the installed Next.js runtime-environment guidance**
+- [x] **Step 1: Read the installed Next.js runtime-environment guidance**
 
 Read:
 
@@ -451,7 +451,7 @@ sed -n '1,180p' node_modules/next/dist/docs/01-app/01-getting-started/15-route-h
 Expected: confirm non-`NEXT_PUBLIC_` variables remain server-only and Route
 Handlers can project safe runtime values.
 
-- [ ] **Step 2: Write failing config-route tests**
+- [x] **Step 2: Write failing config-route tests**
 
 Create `src/app/api/config/route.test.ts`. Mock `getServerConfig` to return:
 
@@ -487,7 +487,7 @@ expect(body).toMatchObject({
 expect(responseText).not.toContain("never-return-this-token");
 ```
 
-- [ ] **Step 3: Write failing local-store merge tests**
+- [x] **Step 3: Write failing local-store merge tests**
 
 Add tests for `loadClientState(localStorage, runtimeDefault)`:
 
@@ -503,7 +503,7 @@ expect(loaded.connections[0]).toMatchObject({
 Also assert that a user-created connection remains present and that an existing
 default's agent card is cleared when its base URL changes.
 
-- [ ] **Step 4: Write a failing hook hydration test**
+- [x] **Step 4: Write a failing hook hydration test**
 
 Add `fetchAppConfig` to the hoisted API mocks. Resolve it with a runtime default,
 render the hook, and assert:
@@ -519,7 +519,7 @@ await waitFor(() => {
 });
 ```
 
-- [ ] **Step 5: Run the focused tests and verify they fail**
+- [x] **Step 5: Run the focused tests and verify they fail**
 
 ```bash
 npm test -- src/app/api/config/route.test.ts src/lib/local-store.test.ts src/hooks/useA2AClient.test.tsx
@@ -527,7 +527,7 @@ npm test -- src/app/api/config/route.test.ts src/lib/local-store.test.ts src/hoo
 
 Expected: FAIL because the route, API wrapper, and merge input do not exist.
 
-- [ ] **Step 6: Add the safe config route**
+- [x] **Step 6: Add the safe config route**
 
 Create `src/app/api/config/route.ts`:
 
@@ -552,7 +552,7 @@ export async function GET(): Promise<NextResponse> {
 }
 ```
 
-- [ ] **Step 7: Add the client config contract and fetch wrapper**
+- [x] **Step 7: Add the client config contract and fetch wrapper**
 
 In `src/lib/client/api.ts` add:
 
@@ -571,7 +571,7 @@ export async function fetchAppConfig(): Promise<AppConfig> {
 }
 ```
 
-- [ ] **Step 8: Merge the runtime default while preserving user state**
+- [x] **Step 8: Merge the runtime default while preserving user state**
 
 Change the load signature:
 
@@ -616,7 +616,7 @@ function mergeRuntimeDefault(
 Use the runtime default when storage is empty or invalid. Do not add it back when
 the user has custom connections and intentionally removed the default.
 
-- [ ] **Step 9: Fetch config before marking the hook ready**
+- [x] **Step 9: Fetch config before marking the hook ready**
 
 Replace the synchronous hydration effect with a cancellable async effect:
 
@@ -654,7 +654,7 @@ useEffect(() => {
 
 Update all hook test setup to resolve `fetchAppConfig` with a safe default.
 
-- [ ] **Step 10: Run focused and full tests**
+- [x] **Step 10: Run focused and full tests**
 
 ```bash
 npm test -- src/app/api/config/route.test.ts src/lib/local-store.test.ts src/hooks/useA2AClient.test.tsx
@@ -663,7 +663,7 @@ npm test
 
 Expected: all tests PASS and no serialized response contains the token value.
 
-- [ ] **Step 11: Commit runtime bootstrap**
+- [x] **Step 11: Commit runtime bootstrap**
 
 ```bash
 git add src/app/api/config/route.ts src/app/api/config/route.test.ts src/lib/client/api.ts src/lib/local-store.ts src/lib/local-store.test.ts src/hooks/useA2AClient.ts src/hooks/useA2AClient.test.tsx

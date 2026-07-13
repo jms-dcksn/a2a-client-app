@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { deleteConnection, fetchAgentCard, saveConnection, sendChatMessage } from "@/lib/client/api";
+import {
+  deleteConnection,
+  fetchAgentCard,
+  fetchAppConfig,
+  saveConnection,
+  sendChatMessage,
+} from "@/lib/client/api";
 import { clientReducer, createSessionTitle } from "@/lib/client/state";
 import { loadClientState, saveClientState } from "@/lib/local-store";
 import type {
@@ -34,8 +40,35 @@ export function useA2AClient() {
   const hasSkippedInitialSaveRef = useRef(false);
 
   useEffect(() => {
-    dispatch({ type: "state.loaded", state: loadClientState(window.localStorage) });
-    markReady();
+    let cancelled = false;
+
+    async function hydrate(): Promise<void> {
+      try {
+        const config = await fetchAppConfig();
+        if (!cancelled) {
+          dispatch({
+            type: "state.loaded",
+            state: loadClientState(window.localStorage, config.defaultConnection),
+          });
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          dispatch({ type: "state.loaded", state: loadClientState(window.localStorage) });
+          setError(
+            cause instanceof Error ? cause.message : "Could not load app configuration",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          markReady();
+        }
+      }
+    }
+
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

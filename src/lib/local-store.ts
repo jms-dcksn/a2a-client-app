@@ -161,7 +161,37 @@ function sanitizeMessage(value: unknown): ChatMessage | undefined {
   };
 }
 
-function sanitizeClientState(value: unknown): ClientState {
+function mergeRuntimeDefault(
+  connections: ConnectionMetadata[],
+  defaultConnection: ConnectionMetadata,
+): ConnectionMetadata[] {
+  return connections.map((connection) => {
+    if (connection.id !== defaultConnection.id) {
+      return connection;
+    }
+
+    const sameBaseUrl = connection.baseUrl === defaultConnection.baseUrl;
+    return {
+      ...connection,
+      ...defaultConnection,
+      createdAt: connection.createdAt,
+      hasToken: sameBaseUrl
+        ? connection.hasToken || defaultConnection.hasToken
+        : defaultConnection.hasToken,
+      agentCard: sameBaseUrl ? connection.agentCard : undefined,
+      discoveryStatus: sameBaseUrl
+        ? connection.discoveryStatus
+        : defaultConnection.discoveryStatus,
+      lastCheckedAt: sameBaseUrl ? connection.lastCheckedAt : undefined,
+    };
+  });
+}
+
+function sanitizeClientState(
+  value: unknown,
+  defaultConnection: ConnectionMetadata,
+  mergeDefault: boolean,
+): ClientState {
   const parsed = asRecord(value);
   const connections = Array.isArray(parsed.connections)
     ? parsed.connections
@@ -172,7 +202,12 @@ function sanitizeClientState(value: unknown): ClientState {
           ): connection is NonNullable<ReturnType<typeof sanitizeConnection>> => Boolean(connection),
         )
     : [];
-  const safeConnections = connections.length > 0 ? connections : [getDefaultConnection()];
+  const safeConnections =
+    connections.length > 0
+      ? mergeDefault
+        ? mergeRuntimeDefault(connections, defaultConnection)
+        : connections
+      : [defaultConnection];
 
   return {
     connections: safeConnections,
@@ -198,10 +233,12 @@ function sanitizeClientState(value: unknown): ClientState {
   };
 }
 
-export function loadClientState(storage: Storage): ClientState {
+export function loadClientState(
+  storage: Storage,
+  defaultConnection = getDefaultConnection(),
+): ClientState {
   const raw = storage.getItem(CLIENT_STATE_KEY);
   if (!raw) {
-    const defaultConnection = getDefaultConnection();
     return {
       ...EMPTY_STATE,
       connections: [defaultConnection],
@@ -210,9 +247,8 @@ export function loadClientState(storage: Storage): ClientState {
   }
 
   try {
-    return sanitizeClientState(JSON.parse(raw));
+    return sanitizeClientState(JSON.parse(raw), defaultConnection, true);
   } catch {
-    const defaultConnection = getDefaultConnection();
     return {
       ...EMPTY_STATE,
       connections: [defaultConnection],
@@ -222,5 +258,8 @@ export function loadClientState(storage: Storage): ClientState {
 }
 
 export function saveClientState(storage: Storage, state: ClientState): void {
-  storage.setItem(CLIENT_STATE_KEY, JSON.stringify(sanitizeClientState(state)));
+  storage.setItem(
+    CLIENT_STATE_KEY,
+    JSON.stringify(sanitizeClientState(state, getDefaultConnection(), false)),
+  );
 }
