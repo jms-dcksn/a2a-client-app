@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1320" viewBox="0 0 1800 1320" role="img" aria-labelledby="title desc">
+  <title id="title">A2A 1.0 packet anatomy across JSON-RPC and HTTP plus JSON bindings</title>
+  <desc id="desc">Side-by-side request, response, and error envelopes. Both bindings use HTTP and carry the same logical A2A Message and Task models, while operation selectors and outer envelopes differ.</desc>
+  <defs>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif;fill:#172033}.heading{font-size:28px;font-weight:700}.sub{font-size:18px}.section{font-size:21px;font-weight:700}.label{font-size:17px;font-weight:700}.body{font-size:16px}.code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:16px}.box{stroke-width:2}.band{stroke-width:2}.arrow{fill:none;stroke:#c2410c;stroke-width:3;marker-end:url(#arrow-orange)}
+    </style>
+  </defs>
+  <rect width="1800" height="1320" fill="#ffffff"/>
+  <text x="60" y="55" class="heading">A2A 1.0 packet anatomy: two bindings, shared logical models</text>
+  <text x="60" y="88" class="sub">Both bindings run over HTTP. The current client implements only unary JSON-RPC SendMessage.</text>
+
+  <rect x="55" y="115" width="1690" height="84" rx="14" fill="#f8fafc" stroke="#cbd5e1" class="box"/>
+  <text x="80" y="145" class="label">Shared HTTP headers</text>
+  <text x="80" y="176" class="code">Content-Type: application/json</text>
+  <text x="530" y="176" class="code">A2A-Version: 1.0</text>
+  <text x="885" y="176" class="code">Authorization: Bearer &lt;redacted&gt;  (optional)</text>
+
+  <rect x="55" y="225" width="620" height="575" rx="18" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+  <text x="80" y="263" class="section" fill="#9a3412">JSON-RPC binding</text>
+  <text x="80" y="294" class="label">POST /a2a/jsonrpc</text>
+  <rect x="80" y="315" width="570" height="102" rx="10" fill="#ffedd5" stroke="#ea580c" class="band"/>
+  <text x="100" y="342" class="label">Transport envelope + operation selector</text>
+  <text x="100" y="372" class="code">{ "jsonrpc": "2.0", "id": "request-1",</text>
+  <text x="100" y="399" class="code" fill="#9a3412">  "method": "SendMessage", "params": {</text>
+  <rect x="80" y="430" width="570" height="250" rx="10" fill="#eff6ff" stroke="#2563eb" class="band"/>
+  <text x="100" y="459" class="label" fill="#1d4ed8">Shared A2A Message</text>
+  <text x="100" y="491" class="code">"message": {</text>
+  <text x="120" y="520" class="code">"messageId": "message-1",</text>
+  <text x="120" y="549" class="code">"contextId": "context-1",</text>
+  <text x="120" y="578" class="code">"role": "ROLE_USER",</text>
+  <text x="120" y="607" class="code">"parts": [{ "text":</text>
+  <text x="140" y="636" class="code">"Find recent UiPath news" }]</text>
+  <text x="100" y="665" class="code">} } }</text>
+  <rect x="80" y="695" width="570" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" class="band"/>
+  <text x="100" y="723" class="label" fill="#6d28d9">Response envelope</text>
+  <text x="100" y="748" class="code">{"jsonrpc":"2.0","id":"request-1",</text>
+  <text x="100" y="771" class="code"> "result":{"task":{...}}}</text>
+
+  <rect x="1125" y="225" width="620" height="575" rx="18" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+  <text x="1150" y="263" class="section" fill="#9a3412">HTTP+JSON binding</text>
+  <text x="1150" y="294" class="label">POST /a2a/rest/message:send</text>
+  <rect x="1150" y="315" width="570" height="102" rx="10" fill="#ffedd5" stroke="#ea580c" class="band"/>
+  <text x="1170" y="342" class="label">Transport path selects the operation</text>
+  <text x="1170" y="374" class="code" fill="#9a3412">message:send</text>
+  <text x="1325" y="374" class="body">No JSON-RPC wrapper</text>
+  <rect x="1150" y="430" width="570" height="250" rx="10" fill="#eff6ff" stroke="#2563eb" class="band"/>
+  <text x="1170" y="459" class="label" fill="#1d4ed8">Shared A2A Message</text>
+  <text x="1170" y="491" class="code">{ "message": {</text>
+  <text x="1190" y="520" class="code">"messageId": "message-1",</text>
+  <text x="1190" y="549" class="code">"contextId": "context-1",</text>
+  <text x="1190" y="578" class="code">"role": "ROLE_USER",</text>
+  <text x="1190" y="607" class="code">"parts": [{ "text":</text>
+  <text x="1210" y="636" class="code">"Find recent UiPath news" }]</text>
+  <text x="1170" y="665" class="code">} }</text>
+  <rect x="1150" y="695" width="570" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" class="band"/>
+  <text x="1170" y="723" class="label" fill="#6d28d9">Response body</text>
+  <text x="1170" y="752" class="code">{ "task": { ... } }</text>
+
+  <rect x="720" y="305" width="360" height="430" rx="18" fill="#f0fdf4" stroke="#15803d" stroke-width="3"/>
+  <text x="750" y="344" class="section" fill="#166534">Shared logical A2A core</text>
+  <rect x="750" y="370" width="300" height="124" rx="10" fill="#eff6ff" stroke="#2563eb" class="box"/>
+  <text x="772" y="400" class="label" fill="#1d4ed8">Message</text>
+  <text x="772" y="431" class="body">messageId · contextId · role</text>
+  <text x="772" y="460" class="body">parts[].text</text>
+  <rect x="750" y="515" width="300" height="178" rx="10" fill="#ffffff" stroke="#15803d" class="box"/>
+  <text x="772" y="545" class="label" fill="#166534">Task</text>
+  <text x="772" y="576" class="code">id</text>
+  <text x="772" y="603" class="code">contextId</text>
+  <text x="772" y="630" class="code">status · history</text>
+  <text x="772" y="657" class="code">artifacts[].parts[].text</text>
+  <path d="M675 520H720" class="arrow"/><path d="M1125 520H1080" class="arrow"/>
+
+  <text x="55" y="850" class="section">Errors remain binding-specific</text>
+  <rect x="55" y="875" width="815" height="162" rx="14" fill="#fff7f7" stroke="#dc2626" class="box"/>
+  <text x="80" y="910" class="label" fill="#b91c1c">JSON-RPC protocol error (HTTP response may still be 200)</text>
+  <text x="80" y="947" class="code">{ "jsonrpc": "2.0", "id": "request-1",</text>
+  <text x="80" y="976" class="code">  "error": { "code": -32602,</text>
+  <text x="80" y="1005" class="code">             "message": "Invalid params" } }</text>
+  <rect x="930" y="875" width="815" height="162" rx="14" fill="#fff7f7" stroke="#dc2626" class="box"/>
+  <text x="955" y="910" class="label" fill="#b91c1c">HTTP+JSON error: HTTP status plus A2A error body</text>
+  <text x="955" y="947" class="code">HTTP/1.1 400 Bad Request</text>
+  <text x="955" y="980" class="code">{ "error": { "code": "INVALID_ARGUMENT",</text>
+  <text x="955" y="1009" class="code">             "message": "Invalid request" } }</text>
+
+  <rect x="55" y="1075" width="1690" height="185" rx="16" fill="#f8fafc" stroke="#cbd5e1" class="box"/>
+  <text x="80" y="1112" class="section">What changes, and what does not</text>
+  <rect x="80" y="1135" width="490" height="95" rx="10" fill="#ffedd5" stroke="#ea580c" class="box"/>
+  <text x="100" y="1165" class="label">Operation selection</text><text x="100" y="1195" class="body">JSON-RPC method vs HTTP route</text>
+  <rect x="655" y="1135" width="490" height="95" rx="10" fill="#f0fdf4" stroke="#15803d" class="box"/>
+  <text x="675" y="1165" class="label">Shared data model</text><text x="675" y="1195" class="body">Message · Task · Artifact · Part</text>
+  <rect x="1230" y="1135" width="490" height="95" rx="10" fill="#f5f3ff" stroke="#7c3aed" class="box"/>
+  <text x="1250" y="1165" class="label">Current implementation</text><text x="1250" y="1195" class="body">Unary JSON-RPC SendMessage only</text>
+  <text x="55" y="1292" class="body">Orange: binding-specific transport envelope/selector   Blue/green: shared A2A models   Violet: response wrapper   Red: errors</text>
+</svg>
