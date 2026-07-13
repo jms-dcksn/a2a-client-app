@@ -258,6 +258,36 @@ describe("local-store", () => {
     });
   });
 
+  it("retains the raw agent card when the runtime default keeps the same base URL", () => {
+    const rawAgentCard = {
+      name: "Environment Agent",
+      skills: [{ id: "search", name: "Search" }],
+    };
+    const storedDefault = {
+      ...getDefaultConnection(),
+      rawAgentCard,
+      discoveryStatus: "available" as const,
+    };
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [storedDefault],
+        sessions: [],
+        messages: [],
+      }),
+    );
+    const runtimeDefault = {
+      ...getDefaultConnection(),
+      name: "Environment Agent",
+      hasToken: true,
+    };
+
+    const loaded = loadClientState(localStorage, runtimeDefault);
+
+    expect(loaded.connections[0].baseUrl).toBe(runtimeDefault.baseUrl);
+    expect(loaded.connections[0].rawAgentCard).toEqual(rawAgentCard);
+  });
+
   it("merges a changed runtime default without removing custom connections", () => {
     const storedDefault = {
       ...getDefaultConnection(),

@@ -25,8 +25,12 @@ function createConnection(
       jsonRpcUrl: "https://agent.example.com/rpc",
       httpJsonUrl: "https://agent.example.com/http",
       skills: [
-        { id: "forecast", name: "forecast", description: "Forecast weather" },
-        { id: "conditions", name: "conditions" },
+        {
+          id: "forecast-v2",
+          name: "Weather forecast",
+          description: "Forecast weather",
+        },
+        { id: "conditions", name: "Current conditions" },
       ],
     },
     rawAgentCard: {
@@ -56,9 +60,17 @@ describe("AgentCardModal", () => {
 
     expect(screen.getByRole("dialog", { name: /agent card/i })).toBeInTheDocument();
     expect(screen.getByText("Weather Agent")).toBeInTheDocument();
+    expect(screen.getByText("Provides weather forecasts.")).toBeInTheDocument();
     expect(screen.getByText("Acme")).toBeInTheDocument();
-    expect(screen.getByText("forecast")).toBeInTheDocument();
+    expect(screen.getByText("1.2.3")).toBeInTheDocument();
     expect(screen.getByText("https://agent.example.com/rpc")).toBeInTheDocument();
+    expect(screen.getByText("https://agent.example.com/http")).toBeInTheDocument();
+    expect(screen.getByText("forecast-v2")).toBeInTheDocument();
+    expect(screen.getByText("Weather forecast")).toBeInTheDocument();
+    expect(screen.getByText("Forecast weather")).toBeInTheDocument();
+    expect(screen.getByText("conditions")).toBeInTheDocument();
+    expect(screen.getByText("Current conditions")).toBeInTheDocument();
+    expect(screen.getAllByText("Identifier")).toHaveLength(2);
     expect(screen.getByText(/"supportedInterfaces"/)).toBeInTheDocument();
 
     const closeButton = screen.getByRole("button", { name: "Close" });

@@ -101,6 +101,49 @@ describe("POST /api/agent-card", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["an array", [{ name: "Weather Agent" }]],
+    ["a string", "Weather Agent"],
+    ["a number", 42],
+    ["null", null],
+  ])("returns DISCOVERY_FAILED when discovery returns %s", async (_, payload) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/agent-card", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Weather",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "DISCOVERY_FAILED",
+        message: "Agent discovery returned invalid JSON: expected an object",
+      },
+    });
+  });
+
   it("returns an actionable timeout response when discovery times out", async () => {
     vi.stubGlobal(
       "fetch",

@@ -177,6 +177,10 @@ function AgentCardModalContent({
                         <p className="text-sm font-medium text-slate-950">
                           {skill.name}
                         </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          <span className="font-medium">Identifier</span>{" "}
+                          <span className="font-mono">{skill.id}</span>
+                        </p>
                         {skill.description ? (
                           <p className="mt-1 text-sm text-slate-600">
                             {skill.description}

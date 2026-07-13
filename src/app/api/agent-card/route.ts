@@ -33,6 +33,17 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const rawAgentCard = await response.json();
+    if (
+      !rawAgentCard ||
+      typeof rawAgentCard !== "object" ||
+      Array.isArray(rawAgentCard)
+    ) {
+      return jsonError(
+        "DISCOVERY_FAILED",
+        "Agent discovery returned invalid JSON: expected an object",
+        502,
+      );
+    }
     const agentCard = normalizeAgentCard(rawAgentCard);
     return NextResponse.json({ agentCard, rawAgentCard });
   } catch (error) {
