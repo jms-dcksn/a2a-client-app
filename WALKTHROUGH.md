@@ -769,7 +769,7 @@ None of these choices should be inferred from the current single-agent chat clie
 | Current remote send | `POST /a2a/jsonrpc` | JSON-RPC `SendMessage` -> JSON-RPC `result.task` or `result.message`. |
 | HTTP+JSON unary alternative | `POST /a2a/rest/message:send` | Direct send body -> direct task/message response wrapper. |
 | JSON-RPC cancellation | `POST /a2a/jsonrpc`, method `CancelTask` | JSON-RPC params identify the task; the response returns the resulting task or an RPC error. Not implemented by this client. |
-| HTTP+JSON cancellation | `POST /a2a/rest/tasks/{id}:cancel` | The task ID is carried in the URL; success returns the canceled task wrapper. Not implemented by this client. |
+| HTTP+JSON cancellation | `POST /a2a/rest/tasks/{id}:cancel` | The task ID is carried in the URL; success returns the canceled `Task` directly. Not implemented by this client. |
 | JSON-RPC streaming alternative | `POST /a2a/jsonrpc`, `SendStreamingMessage` | SSE events. |
 | HTTP+JSON streaming alternative | `POST /a2a/rest/message:stream` | SSE events. |
 | JSON-RPC task lookup | `POST /a2a/jsonrpc`, `GetTask` | Task snapshot. |

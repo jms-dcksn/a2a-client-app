@@ -25,8 +25,8 @@
   <text x="110" y="576" class="small">Token is inaccessible to browser JavaScript</text>
   <rect x="82" y="625" width="401" height="105" rx="14" fill="#fff7f7" stroke="#dc2626" stroke-width="3"/>
   <text x="110" y="665" class="label" fill="#b91c1c">1. Transient bearer-token form input</text>
-  <text x="110" y="694" class="small" fill="#b91c1c">Sent once; not retained in browser-readable state</text>
-  <text x="110" y="719" class="small" fill="#b91c1c">or persisted in plaintext</text>
+  <text x="110" y="694" class="small" fill="#b91c1c">Sent once; not retained in browser-readable</text>
+  <text x="110" y="719" class="small" fill="#b91c1c">state or persisted in plaintext</text>
 
   <rect x="570" y="135" width="475" height="650" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
   <text x="595" y="176" class="zone-title" fill="#6d28d9">Next.js server-readable</text>
