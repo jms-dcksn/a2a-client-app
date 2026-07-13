@@ -29,7 +29,7 @@ The solid route in the diagram is implemented today. Dashed routes show protocol
 | **HTTP+JSON** | A binding where the HTTP method and URL select the operation and the body contains the A2A data directly, without a JSON-RPC envelope. |
 | **Message** | One A2A conversational unit with a `messageId`, role, parts, and optionally a `contextId` or task reference. |
 | **Part** | One typed piece of message or artifact content. This implementation sends and reads text parts such as `{ "text": "..." }`. |
-| **Task** | The durable A2A record of work created or updated for a message. It has an ID, context, status, history, and possibly artifacts. |
+| **Task** | The A2A record of work created or updated for a message. It has an ID, context, status, history, and possibly artifacts. This concrete server uses `InMemoryTaskStore`, so its records are not restart-durable. |
 | **Task state** | The lifecycle position of a task, such as submitted, working, completed, failed, or canceled. |
 | **Artifact** | Output produced by the task. Here, the remote executor emits a named `response` artifact containing one text part. |
 | **Task ID** | Identifies one remote unit of work. It is not the JSON-RPC request ID and not the browser session ID. |
@@ -64,8 +64,8 @@ dispatch({
 });
 ```
 
-- **What it carries:** the first call carries the user-entered `ConnectionInput`; the discovery call carries only the returned safe `ConnectionMetadata`.
-- **What it deliberately omits:** the reducer never receives the plaintext bearer token. A discovery failure does not delete the saved connection; it marks discovery failed.
+- **What it carries:** the first call carries the user-entered `ConnectionInput`, including the token when supplied, from the browser form through the browser request to Next.js; the discovery call carries only the returned safe `ConnectionMetadata`.
+- **What it deliberately omits:** Next.js does not echo the plaintext token. The reducer receives only safe metadata, so the token is not retained in React state or `localStorage`. A discovery failure does not delete the saved connection; it marks discovery failed.
 - **Why it matters:** a connection can remain configured while its remote availability changes, and secrets do not enter ordinary React state.
 
 ### 2.2 Saving safe metadata and sealing the token
@@ -186,9 +186,9 @@ Three credentials/state categories must not be confused:
 
 - Browser-readable `localStorage` contains safe metadata, raw and normalized Agent Cards, sessions, messages, and returned A2A task/context IDs.
 - Next.js can read the sealed A2A bearer cookie and may resolve a configured default token. It adds that token only to the outbound remote A2A request.
-- The remote server compares the caller's A2A bearer token against `A2A_BEARER_TOKEN`. Separately, it obtains and caches a UiPath OAuth access token for the model and MCP service.
+- When `A2A_BEARER_TOKEN` is configured, the remote server compares the caller's A2A bearer token against it. When it is absent, the server logs a warning and leaves its A2A interfaces public. Separately, the server obtains and caches a UiPath OAuth access token for the model and MCP service.
 
-The A2A bearer token authenticates **client to remote agent**. The UiPath OAuth token authenticates **remote agent to UiPath services**. They serve different hops and never need to be the same value.
+When remote bearer enforcement is enabled, the A2A bearer token authenticates **client to remote agent**. The UiPath OAuth token authenticates **remote agent to UiPath services**. They serve different hops and never need to be the same value.
 
 URL checks add another boundary. Production URL normalization rejects private-network hosts, and `/api/chat` accepts a discovered JSON-RPC URL only when its origin matches the configured connection base URL. Discovery therefore cannot redirect a credential-bearing call to a different origin.
 
@@ -536,11 +536,11 @@ add_a2a_routes_to_fastapi(
 )
 ```
 
-The bearer middleware protects `/a2a/jsonrpc` and `/a2a/rest...`; it does not protect the public Agent Card path. The SDK parses the selected binding into the same protocol request type before calling the handler.
+When `A2A_BEARER_TOKEN` is configured, the bearer middleware protects `/a2a/jsonrpc` and `/a2a/rest...`; it does not protect the public Agent Card path. If the variable is absent, `add_a2a_bearer_auth()` logs a warning and installs no enforcement middleware, leaving both A2A interfaces public. The SDK parses the selected binding into the same protocol request type before calling the handler.
 
 ### 5.2 The executor emits an ordered internal event sequence
 
-`UiPathAgentExecutor.execute()` receives a `RequestContext` and an `EventQueue`. Its first event must be the task itself:
+`UiPathAgentExecutor.execute()` receives a `RequestContext` and an `EventQueue`. This executor explicitly begins its sequence by emitting the submitted `Task` itself:
 
 ```py
 await event_queue.enqueue_event(
@@ -560,7 +560,7 @@ updater = TaskUpdater(
 await updater.start_work()
 ```
 
-That ordering is load-bearing: status or artifact events cannot update a task the aggregator has not yet seen. `start_work()` emits the working-state update.
+This is the concrete executor's chosen, easy-to-follow event sequence: submitted task, working status, artifact, then terminal status. `start_work()` emits the working-state update. It is not a general SDK requirement that every executor manually enqueue the initial `Task`; the SDK's task manager/aggregator can synthesize a task when a status or artifact event arrives first.
 
 Next, the executor extracts text and waits for the UiPath-backed agent:
 
@@ -693,7 +693,7 @@ This precedence lets a failed task's `status.message` surface when there is no a
 
 The hook updates the existing pending assistant bubble with this data. `saveClientState()` passes the entire state through `sanitizeClientState()` before serialization, retaining only known connection, card, session, and message fields. Plaintext bearer tokens are not part of any accepted client-state type.
 
-On a later turn in the same browser session, `findLatestContextId()` selects the most recent message carrying `a2aContextId`. The next A2A message reuses it, allowing the remote handler to keep conversational context even though it creates a distinct RPC request and may create a new task.
+On a later turn in the same browser session, `findLatestContextId()` selects the most recent message carrying `a2aContextId`. The next A2A message reuses that context. The current builder has no `taskId` field and always omits one, so the remote handler assigns a distinct task for every turn; context continuity does not mean task reuse. Each turn also receives a new JSON-RPC request ID and message ID.
 
 ### 6.3 Failure layers
 
@@ -701,13 +701,14 @@ On a later turn in the same browser session, `findLatestContextId()` selects the
 |---|---|---|
 | Input or URL validation | `INVALID_REQUEST` | Missing/invalid JSON, blank message/name/base URL, invalid URL scheme, or disallowed URL fails before a remote operation. |
 | Agent Card discovery | `DISCOVERY_FAILED` or `TIMEOUT` | Explicit discovery route failures are reported; chat discovery may use the conventional JSON-RPC path for ordinary discovery failures, but rejects a disallowed origin or an explicitly unsupported card. |
+| Advertised binding selection | `UNSUPPORTED_PROTOCOL` | A successfully parsed Agent Card that advertises no JSON-RPC interface is rejected; this client does not switch to its HTTP+JSON interface. |
 | Credential resolution/authentication | `MISSING_TOKEN` or `UNAUTHORIZED` | A bearer connection has no server-readable token, or the remote endpoint returns HTTP 401. |
-| Remote HTTP transport | `NETWORK` | A non-401, non-success remote HTTP response or ordinary fetch/network exception is translated to the local error envelope. |
-| JSON-RPC error or unusable packet | `INVALID_RESPONSE` | A top-level JSON-RPC error message or a success-shaped packet with no usable assistant text is rejected. |
+| Remote HTTP transport or unreadable JSON | `NETWORK` | A non-401, non-success remote HTTP response, ordinary fetch exception, or malformed JSON in an HTTP-success response falls through the route's generic catch and is translated to the local error envelope. |
+| Parsed JSON-RPC error or parsed unusable packet | `INVALID_RESPONSE` | A successfully parsed top-level JSON-RPC `error.message`, or a parsed success-shaped packet with no usable assistant text, is rejected. |
 | Next.js or remote timeout | `TIMEOUT` | Discovery is capped at 15 seconds; the A2A send is capped at 60 seconds. |
 | Remote A2A task failure | Usually returned as normalized text | The executor emits a failed task with `status.message`. It can arrive inside a successful HTTP and JSON-RPC response; the parser can surface the message but does not inspect task state. |
 
-HTTP success means only that a transport response arrived. For JSON-RPC, an HTTP 200 can still contain `error`. Conversely, a remote task can be `TASK_STATE_FAILED` inside `result.task` while the HTTP and JSON-RPC envelopes are successful. The current normalizer extracts useful text but cannot infer business success from HTTP status alone.
+HTTP success means only that a transport response arrived. For JSON-RPC, an HTTP 200 can still contain `error`; if its body is malformed JSON instead, the current route reports `NETWORK`, not `INVALID_RESPONSE`. Conversely, a remote task can be `TASK_STATE_FAILED` inside `result.task` while the HTTP and JSON-RPC envelopes are successful. The current normalizer extracts useful text but cannot infer business success from HTTP status alone.
 
 In the browser, any thrown application error replaces the pending assistant bubble with `status: "failed"`, its message, and its error code. Credential failures additionally enable the UI's **Edit connection** action.
 
@@ -755,7 +756,7 @@ None of these choices should be inferred from the current single-agent chat clie
 | `src/lib/server/http.ts` | Supplies URL/private-network/origin validation, safe connection construction, and local JSON error envelopes. |
 | `src/lib/local-store.ts` | Sanitizes all browser state during load/save and preserves only recognized fields. |
 | `src/lib/types.ts` | Separates connection input, safe metadata, browser session/message, and normalized Agent Card contracts. |
-| `../a2a-uipath-agent/server.py` | Advertises both bindings, authenticates A2A routes, registers the SDK handler/store, emits task events, and delegates to the UiPath-backed agent. |
+| `../a2a-uipath-agent/server.py` | Advertises both bindings, conditionally authenticates A2A routes when configured, registers the SDK handler/store, emits task events, and delegates to the UiPath-backed agent. |
 
 ## 9. Packet and endpoint cheat sheet
 
@@ -780,4 +781,4 @@ None of these choices should be inferred from the current single-agent chat clie
 |---|---|---|
 | Public Agent Card discovery; raw and normalized card storage; sealed A2A bearer cookie; same-origin JSON-RPC selection; unary `SendMessage`; one request kept open up to 60 seconds; final task/message text extraction; task/context ID persistence and context reuse. | HTTP+JSON `message:send`; `SendStreamingMessage` / `message:stream`; `SubscribeToTask` / `tasks/{id}:subscribe`; `GetTask` / `tasks/{id}` polling; cancellation; SSE event delivery. | A client-resident chat agent that chooses remote agents, delegates work, tracks multiple tasks/contexts, decides how to wait, and synthesizes results. Runtime, routing, security, persistence, and recovery designs remain undecided. |
 
-The shortest correct mental model is: **discover publicly, keep credentials server-side, send one A2A JSON-RPC message, let the remote SDK aggregate internal task events, receive one final packet, then persist only safe browser state.**
+The shortest correct mental model is: **discover publicly, seal a user-entered credential server-side without echoing or persisting it in client state, send one A2A JSON-RPC message, let the remote SDK aggregate internal task events, receive one final packet, then persist only safe browser state.**
