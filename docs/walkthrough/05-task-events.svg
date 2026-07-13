@@ -16,31 +16,38 @@
   <rect x="430" y="120" width="1315" height="600" rx="20" fill="#fff7ed" stroke="#c2410c" stroke-width="4"/>
   <text x="460" y="158" class="section" fill="#9a3412">Remote A2A server boundary</text>
   <rect x="55" y="185" width="320" height="165" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/>
-  <text x="80" y="220" class="label" fill="#6d28d9">DefaultRequestHandler</text>
-  <text x="80" y="252" class="body">accepts SendMessage</text>
-  <text x="80" y="281" class="body">starts executor + consumes queue</text>
+  <text x="80" y="220" class="label" fill="#6d28d9">Client request</text>
+  <text x="80" y="252" class="body">unary JSON-RPC SendMessage</text>
+  <text x="80" y="281" class="body">one HTTP request</text>
   <text x="80" y="320" class="label">Network boundary →</text>
-  <path d="M375 267H485" class="client"/>
+  <path d="M375 267H460" class="client"/>
 
-  <rect x="485" y="185" width="300" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="510" y="220" class="label">UiPathAgentExecutor</text>
-  <text x="510" y="252" class="body">execute(context, event_queue)</text>
-  <text x="510" y="281" class="body">invokes UiPath agent</text>
-  <text x="510" y="312" class="body">emits ordered task events</text>
+  <rect x="460" y="185" width="270" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="480" y="220" class="label">DefaultRequestHandler</text>
+  <text x="480" y="252" class="body">accepts SendMessage</text>
+  <text x="480" y="281" class="body">starts executor</text>
+  <text x="480" y="312" class="body">consumes/aggregates events</text>
 
-  <rect x="830" y="185" width="380" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="855" y="220" class="label">Internal event queue</text>
-  <text x="855" y="252" class="body">Server-only ordered events</text>
-  <text x="855" y="284" class="body">Initial Task must be first</text>
-  <text x="855" y="316" class="body" fill="#9a3412">not a client SSE stream by itself</text>
-  <path d="M785 267H830" class="flow"/>
+  <rect x="760" y="185" width="270" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="780" y="220" class="label">UiPathAgentExecutor</text>
+  <text x="780" y="252" class="body">execute(context, queue)</text>
+  <text x="780" y="281" class="body">invokes UiPath agent</text>
+  <text x="780" y="312" class="body">emits ordered task events</text>
+  <path d="M730 267H760" class="flow"/>
 
-  <rect x="1260" y="185" width="430" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
-  <text x="1285" y="220" class="label">In-memory task store</text>
-  <text x="1285" y="252" class="body">folds events into current Task</text>
-  <text x="1285" y="284" class="body">status · history · artifacts</text>
-  <text x="1285" y="316" class="body">supports snapshots and subscriptions</text>
-  <path d="M1210 267H1260" class="flow"/>
+  <rect x="1060" y="185" width="300" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="1080" y="220" class="label">Event queue + manager</text>
+  <text x="1080" y="252" class="body">server-only ordered events</text>
+  <text x="1080" y="284" class="body">initial Task must be first</text>
+  <text x="1080" y="316" class="body" fill="#9a3412">live subscription source (tap)</text>
+  <path d="M1030 267H1060" class="flow"/>
+
+  <rect x="1390" y="185" width="300" height="165" rx="14" fill="#ffffff" stroke="#c2410c" class="box"/>
+  <text x="1410" y="220" class="label">In-memory task store</text>
+  <text x="1410" y="252" class="body">persists current Task</text>
+  <text x="1410" y="284" class="body">for snapshots and</text>
+  <text x="1410" y="316" class="body">subscription validation</text>
+  <path d="M1360 267H1390" class="flow"/>
 
   <text x="470" y="398" class="section">Concrete success sequence</text>
   <rect x="470" y="425" width="250" height="110" rx="12" fill="#ffffff" stroke="#c2410c" class="box"/>
@@ -66,12 +73,12 @@
   <text x="55" y="801" class="body">Solid = implemented current client. Dashed = protocol/server capability not implemented by this client.</text>
 
   <rect x="55" y="830" width="1690" height="102" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="4"/>
-  <text x="80" y="864" class="label" fill="#6d28d9">Current unary</text>
-  <text x="270" y="864" class="code">SendMessage / POST message:send</text>
-  <text x="760" y="864" class="body">One HTTP request remains open while the server consumes internal events.</text>
-  <path d="M270 895H620" class="client"/>
-  <text x="655" y="903" class="body">one response after terminal state</text>
-  <text x="1190" y="903" class="label">No client SSE or polling</text>
+  <text x="80" y="858" class="label" fill="#6d28d9">Current unary</text>
+  <text x="270" y="858" class="code">Implemented: JSON-RPC SendMessage · POST /a2a/jsonrpc</text>
+  <text x="270" y="888" class="body">Parallel server binding, not used by this client: HTTP+JSON · POST /a2a/rest/message:send</text>
+  <path d="M80 912H420" class="client"/>
+  <text x="455" y="920" class="body">one response after terminal state</text>
+  <text x="1190" y="920" class="label">No client SSE or polling</text>
 
   <rect x="55" y="955" width="1690" height="102" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-width="3" stroke-dasharray="10 8"/>
   <text x="80" y="989" class="label" fill="#9a3412">Streaming send</text>

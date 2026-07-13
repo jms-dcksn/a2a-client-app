@@ -81,8 +81,8 @@
   <rect x="930" y="875" width="815" height="162" rx="14" fill="#fff7f7" stroke="#dc2626" class="box"/>
   <text x="955" y="910" class="label" fill="#b91c1c">HTTP+JSON error: HTTP status plus A2A error body</text>
   <text x="955" y="947" class="code">HTTP/1.1 400 Bad Request</text>
-  <text x="955" y="980" class="code">{ "error": { "code": "INVALID_ARGUMENT",</text>
-  <text x="955" y="1009" class="code">             "message": "Invalid request" } }</text>
+  <text x="955" y="976" class="code">{ "error": { "code": 400, "status": "INVALID_ARGUMENT",</text>
+  <text x="955" y="1005" class="code">             "message": "Invalid Request" } }</text>
 
   <rect x="55" y="1075" width="1690" height="185" rx="16" fill="#f8fafc" stroke="#cbd5e1" class="box"/>
   <text x="80" y="1112" class="section">What changes, and what does not</text>
