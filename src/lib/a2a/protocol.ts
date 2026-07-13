@@ -178,7 +178,10 @@ export function extractAssistantText(response: unknown): {
     throw new A2AClientError(errorMessage, "INVALID_RESPONSE", 502);
   }
 
-  const payload = asRecord(root.result ?? response);
+  const result = asRecord(root.result ?? response);
+  const task = asRecord(result.task);
+  const message = asRecord(result.message);
+  const payload = Object.keys(task).length > 0 ? task : Object.keys(message).length > 0 ? message : result;
   const taskId = readString(payload, ["id", "taskId", "task_id"]);
   const contextId = readString(payload, ["contextId", "context_id"]);
 
@@ -202,6 +205,11 @@ export function extractAssistantText(response: unknown): {
     .at(-1);
   if (historyText) {
     return buildAssistantTextResult(historyText, taskId, contextId);
+  }
+
+  const messageText = collectTextParts(payload).join("\n").trim();
+  if (messageText) {
+    return buildAssistantTextResult(messageText, taskId, contextId);
   }
 
   throw new A2AClientError("A2A response did not include assistant text", "INVALID_RESPONSE");

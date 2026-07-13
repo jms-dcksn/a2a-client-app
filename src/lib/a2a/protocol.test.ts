@@ -122,6 +122,67 @@ describe("A2A protocol helpers", () => {
     });
   });
 
+  it("extracts text and task IDs from an SDK-wrapped task artifact", () => {
+    const result = extractAssistantText({
+      jsonrpc: "2.0",
+      id: "request-wrapped",
+      result: {
+        task: {
+          id: "task-wrapped",
+          contextId: "context-wrapped",
+          artifacts: [
+            {
+              name: "response",
+              parts: [{ text: "Wrapped artifact text." }],
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Wrapped artifact text.",
+      taskId: "task-wrapped",
+      contextId: "context-wrapped",
+    });
+  });
+
+  it("extracts status text from an SDK-wrapped task", () => {
+    const result = extractAssistantText({
+      result: {
+        task: {
+          id: "task-failed",
+          status: {
+            message: {
+              parts: [{ text: "Wrapped status text." }],
+            },
+          },
+        },
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Wrapped status text.",
+      taskId: "task-failed",
+    });
+  });
+
+  it("extracts text from an SDK-wrapped response message", () => {
+    const result = extractAssistantText({
+      result: {
+        message: {
+          contextId: "context-message",
+          parts: [{ text: "Direct response message." }],
+        },
+      },
+    });
+
+    expect(result).toEqual({
+      text: "Direct response message.",
+      contextId: "context-message",
+    });
+  });
+
   it("selects only the last text-bearing artifact from a multi-artifact response", () => {
     const result = extractAssistantText({
       result: {
