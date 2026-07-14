@@ -28,6 +28,9 @@ export interface DelegationEvent {
   contextId?: string;
   skillId?: string;
   remoteText?: string;
+  responseText?: string;
+  responseAppend?: boolean;
+  responseSource?: "status" | "artifact" | "message";
   protocol?: "streaming" | "unary";
   errorCode?: string;
   progressStates?: DelegationState[];

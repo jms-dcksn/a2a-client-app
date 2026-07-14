@@ -10,6 +10,7 @@ import {
 } from "@/lib/a2a/protocol";
 import { parseSseStream } from "@/lib/a2a/streaming";
 import { appendRawA2AEvent } from "@/lib/a2a/raw-events";
+import { appendRemoteResponseText } from "@/lib/a2a/response-text";
 import type {
   DelegationEvent,
   DelegationState,
@@ -165,7 +166,9 @@ function baseEvent(
 function parseStreamingEvent(payload: unknown): {
   state: DelegationState;
   detail?: string;
-  text?: string;
+  responseText?: string;
+  responseAppend?: boolean;
+  responseSource?: "status" | "artifact" | "message";
   taskId?: string;
   contextId?: string;
 } {
@@ -188,7 +191,8 @@ function parseStreamingEvent(payload: unknown): {
     return {
       state: mapTaskState(readString(status, "state")),
       detail: collectText(status.message),
-      text: text || undefined,
+      responseText: text || undefined,
+      responseSource: text ? "artifact" : undefined,
       taskId: readString(task, "id", "taskId", "task_id"),
       contextId: readString(task, "contextId", "context_id"),
     };
@@ -202,7 +206,8 @@ function parseStreamingEvent(payload: unknown): {
     const status = asRecord(statusUpdate.status);
     return {
       state: mapTaskState(readString(status, "state")),
-      detail: collectText(status.message),
+      responseText: collectText(status.message) || undefined,
+      responseSource: collectText(status.message) ? "status" : undefined,
       taskId: readString(statusUpdate, "taskId", "task_id"),
       contextId: readString(statusUpdate, "contextId", "context_id"),
     };
@@ -216,8 +221,12 @@ function parseStreamingEvent(payload: unknown): {
     const text = collectText(artifactUpdate.artifact);
     return {
       state: "artifact",
-      detail: text || undefined,
-      text: text || undefined,
+      responseText: text || undefined,
+      responseAppend:
+        typeof artifactUpdate.append === "boolean"
+          ? artifactUpdate.append
+          : undefined,
+      responseSource: text ? "artifact" : undefined,
       taskId: readString(artifactUpdate, "taskId", "task_id"),
       contextId: readString(artifactUpdate, "contextId", "context_id"),
     };
@@ -227,7 +236,8 @@ function parseStreamingEvent(payload: unknown): {
   if (Object.keys(message).length > 0) {
     return {
       state: "completed",
-      text: collectText(message) || undefined,
+      responseText: collectText(message) || undefined,
+      responseSource: collectText(message) ? "message" : undefined,
       taskId: readString(message, "taskId", "task_id"),
       contextId: readString(message, "contextId", "context_id"),
     };
@@ -315,6 +325,7 @@ export async function sendRemoteTask(input: {
       ...baseEvent(agent, protocol),
       state: "completed",
       remoteText: result.text,
+      responseText: result.text,
       taskId: result.taskId,
       contextId: result.contextId,
       rawEvents: appendRawA2AEvent([], payload),
@@ -335,13 +346,24 @@ export async function sendRemoteTask(input: {
   let contextId: string | undefined;
   let terminalState: RemoteAgentResult["terminalState"] | undefined;
   let rawEvents: unknown[] = [];
+  let responseSource: DelegationEvent["responseSource"];
 
   await parseSseStream(
     response.body,
     async (payload) => {
       const event = parseStreamingEvent(payload);
       rawEvents = appendRawA2AEvent(rawEvents, payload);
-      latestText = event.text || latestText;
+      const sourceChanged = Boolean(
+        event.responseSource &&
+        responseSource &&
+        event.responseSource !== responseSource,
+      );
+      latestText = appendRemoteResponseText(
+        sourceChanged ? "" : latestText,
+        event.responseText || "",
+        event.responseAppend,
+      );
+      responseSource = event.responseSource || responseSource;
       taskId = event.taskId || taskId;
       contextId = event.contextId || contextId;
       if (isTerminalState(event.state)) {
@@ -351,7 +373,9 @@ export async function sendRemoteTask(input: {
         ...baseEvent(agent, protocol),
         state: event.state,
         detail: event.detail,
-        remoteText: event.text,
+        responseText: event.responseText,
+        responseAppend: event.responseAppend,
+        responseSource: event.responseSource,
         taskId,
         contextId,
         rawEvents,
