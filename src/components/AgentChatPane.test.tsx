@@ -27,8 +27,8 @@ const connection = {
   discoveryStatus: "available" as const,
 };
 
-function renderPane(overrides: Record<string, unknown> = {}) {
-  return render(
+function createPane(overrides: Record<string, unknown> = {}) {
+  return (
     <AgentChatPane
       connections={[connection]}
       eligibleCount={1}
@@ -38,8 +38,12 @@ function renderPane(overrides: Record<string, unknown> = {}) {
       remoteContexts={{ "conn-1": "context-1" }}
       sessionId="agent-session-1"
       {...overrides}
-    />,
+    />
   );
+}
+
+function renderPane(overrides: Record<string, unknown> = {}) {
+  return render(createPane(overrides));
 }
 
 describe("AgentChatPane", () => {
@@ -65,6 +69,101 @@ describe("AgentChatPane", () => {
     expect(mocks.useChat).toHaveBeenCalledWith(
       expect.objectContaining({ experimental_throttle: 50 }),
     );
+  });
+
+  it("does not dispatch parent persistence while a response is streaming", () => {
+    const onMessagesChange = vi.fn();
+    mocks.useChat.mockReturnValue({
+      messages: [
+        {
+          id: "assistant-streaming",
+          role: "assistant",
+          parts: [{ type: "text", text: "Partial" }],
+        },
+      ],
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane({ onMessagesChange });
+
+    expect(onMessagesChange).not.toHaveBeenCalled();
+  });
+
+  it("flushes the latest streaming response when the pane unmounts", () => {
+    const onMessagesChange = vi.fn();
+    const messages: AgentUIMessage[] = [
+      {
+        id: "assistant-streaming",
+        role: "assistant",
+        parts: [{ type: "text", text: "Latest partial response" }],
+      },
+    ];
+    mocks.useChat.mockReturnValue({
+      messages,
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    const view = renderPane({ onMessagesChange });
+    expect(onMessagesChange).not.toHaveBeenCalled();
+
+    view.unmount();
+
+    expect(onMessagesChange).toHaveBeenCalledOnce();
+    expect(onMessagesChange).toHaveBeenCalledWith("agent-session-1", messages);
+  });
+
+  it("persists the settled response after streaming completes", () => {
+    const onMessagesChange = vi.fn();
+    const streamingMessages: AgentUIMessage[] = [
+      {
+        id: "assistant-complete",
+        role: "assistant",
+        parts: [{ type: "text", text: "Part" }],
+      },
+    ];
+    const settledMessages: AgentUIMessage[] = [
+      {
+        id: "assistant-complete",
+        role: "assistant",
+        parts: [{ type: "text", text: "Complete" }],
+      },
+    ];
+    mocks.useChat.mockReturnValue({
+      messages: streamingMessages,
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    const view = renderPane({ onMessagesChange });
+    expect(onMessagesChange).not.toHaveBeenCalled();
+
+    mocks.useChat.mockReturnValue({
+      messages: settledMessages,
+      status: "ready",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    view.rerender(createPane({ onMessagesChange }));
+
+    expect(onMessagesChange).toHaveBeenCalledOnce();
+    expect(onMessagesChange).toHaveBeenCalledWith("agent-session-1", settledMessages);
   });
 
   it("sends trimmed text with session, connections, and remote contexts", async () => {

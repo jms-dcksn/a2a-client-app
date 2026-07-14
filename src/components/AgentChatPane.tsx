@@ -86,14 +86,29 @@ export function AgentChatPane({
     experimental_throttle: 50,
   });
   const active = status === "submitted" || status === "streaming";
+  const latestMessagesRef = useRef(messages);
+  const activeRef = useRef(active);
 
   useEffect(() => {
     onMessagesChangeRef.current = onMessagesChange;
-  }, [onMessagesChange]);
+    latestMessagesRef.current = messages;
+    activeRef.current = active;
+  }, [active, messages, onMessagesChange]);
 
   useEffect(() => {
+    if (active) {
+      return;
+    }
     onMessagesChangeRef.current(sessionId, messages);
-  }, [messages, sessionId]);
+  }, [active, messages, sessionId]);
+
+  useEffect(() => {
+    return () => {
+      if (activeRef.current) {
+        onMessagesChangeRef.current(sessionId, latestMessagesRef.current);
+      }
+    };
+  }, [sessionId]);
 
   const requestBody = {
     sessionId,

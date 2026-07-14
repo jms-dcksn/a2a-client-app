@@ -123,7 +123,8 @@ export function createRemoteAgentTools(options: {
             contextId: options.contexts[agent.connection.id],
             signal: options.signal || execution.abortSignal,
             onEvent: (event) => {
-              if (progressStates.at(-1) !== event.state) {
+              const stateChanged = progressStates.at(-1) !== event.state;
+              if (stateChanged) {
                 progressStates = [...progressStates, event.state];
               }
               rawEvents = event.rawEvents || rawEvents;
@@ -146,13 +147,15 @@ export function createRemoteAgentTools(options: {
                       : "streaming",
                 });
               }
-              writeDelegation(options.writer, delegationId, {
-                ...event,
-                delegationId,
-                skillId,
-                progressStates,
-                rawEvents,
-              });
+              if (stateChanged || !event.responseText) {
+                writeDelegation(options.writer, delegationId, {
+                  ...event,
+                  delegationId,
+                  skillId,
+                  progressStates,
+                  rawEvents,
+                });
+              }
             },
           });
           return {

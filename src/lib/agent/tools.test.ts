@@ -89,11 +89,20 @@ describe("createRemoteAgentTools", () => {
       await onEvent({
         connectionId: "one",
         agentName: "Research Agent",
+        state: "working",
+        responseText: "Hello ",
+        responseSource: "status",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
+      });
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
         state: "completed",
         responseText: "Hello world",
         responseSource: "status",
         protocol: "streaming",
-        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }],
       });
       return {
         text: "Remote result",
@@ -135,6 +144,11 @@ describe("createRemoteAgentTools", () => {
     const delegationWrites = write.mock.calls
       .map(([part]) => part)
       .filter((part) => part.type === "data-delegation");
+    expect(delegationWrites.map((part) => part.data.state)).toEqual([
+      "delegated",
+      "working",
+      "completed",
+    ]);
     expect(delegationWrites[1]).toEqual({
       type: "data-delegation",
       id: "call-1",
@@ -149,7 +163,7 @@ describe("createRemoteAgentTools", () => {
       data: expect.objectContaining({
         state: "completed",
         progressStates: ["delegated", "working", "completed"],
-        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }],
       }),
     });
     expect(write.mock.calls
@@ -164,6 +178,17 @@ describe("createRemoteAgentTools", () => {
             connectionId: "one",
             agentName: "Research Agent",
             text: "Hello",
+            state: "streaming",
+          },
+        },
+        {
+          type: "data-remote-response",
+          id: "response-call-1",
+          data: {
+            delegationId: "call-1",
+            connectionId: "one",
+            agentName: "Research Agent",
+            text: "Hello ",
             state: "streaming",
           },
         },
