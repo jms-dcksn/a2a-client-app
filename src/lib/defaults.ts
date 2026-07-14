@@ -13,6 +13,7 @@ export function getDefaultConnection(
     baseUrl: DEFAULT_AGENT_URL,
     authMode: "bearer",
     hasToken: false,
+    sendBearerTokenOnDiscovery: false,
     createdAt: now,
     updatedAt: now,
     discoveryStatus: "not_checked",

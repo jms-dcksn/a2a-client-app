@@ -12,6 +12,7 @@ export async function GET(): Promise<NextResponse> {
     baseUrl: config.defaultAgent.baseUrl,
     authMode: "bearer",
     hasToken: Boolean(config.defaultAgent.bearerToken),
+    sendBearerTokenOnDiscovery: false,
   });
 
   return NextResponse.json({ defaultConnection });

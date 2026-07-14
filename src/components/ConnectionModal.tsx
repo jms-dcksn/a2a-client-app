@@ -22,12 +22,18 @@ function readConnectionInput(
 ): ConnectionInput {
   const formData = new FormData(form);
   const bearerToken = String(formData.get("bearerToken") ?? "").trim();
+  const sendBearerTokenOnDiscovery =
+    formData.get("sendBearerTokenOnDiscovery") === "on";
   return {
     id: connection?.id,
     name: String(formData.get("name") ?? ""),
     baseUrl: String(formData.get("baseUrl") ?? ""),
-    authMode: bearerToken || connection?.hasToken ? "bearer" : "none",
+    authMode:
+      bearerToken || connection?.hasToken || sendBearerTokenOnDiscovery
+        ? "bearer"
+        : "none",
     bearerToken: bearerToken || undefined,
+    sendBearerTokenOnDiscovery,
   };
 }
 
@@ -42,6 +48,8 @@ export function ConnectionModal({
   const [isSaving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>();
   const [isTesting, setTesting] = useState(false);
+  const [sendBearerTokenOnDiscovery, setSendBearerTokenOnDiscovery] =
+    useState(false);
   const [testResult, setTestResult] = useState<
     { tone: "success" | "error"; message: string } | undefined
   >();
@@ -69,6 +77,9 @@ export function ConnectionModal({
     nameInput.value = connection?.name ?? "";
     baseUrlInput.value = connection?.baseUrl ?? "";
     bearerTokenInput.value = "";
+    setSendBearerTokenOnDiscovery(
+      connection?.sendBearerTokenOnDiscovery === true,
+    );
     setSubmitError(undefined);
     setTestResult(undefined);
   }, [connection, open]);
@@ -155,6 +166,18 @@ export function ConnectionModal({
               type="password"
             />
           </label>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              checked={sendBearerTokenOnDiscovery}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300"
+              name="sendBearerTokenOnDiscovery"
+              onChange={(event) =>
+                setSendBearerTokenOnDiscovery(event.currentTarget.checked)
+              }
+              type="checkbox"
+            />
+            <span>Send bearer token during Agent Card discovery</span>
+          </label>
           {submitError ? (
             <p className="text-sm text-rose-700" role="alert">
               {submitError}
@@ -170,7 +193,9 @@ export function ConnectionModal({
               {isTesting ? "Testing..." : "Test connection"}
             </button>
             <p className="text-xs text-slate-500">
-              Tests public agent-card discovery. Bearer authentication is validated when you send a message.
+              {sendBearerTokenOnDiscovery
+                ? "Tests Agent Card discovery with the configured bearer token."
+                : "Tests public Agent Card discovery. Bearer authentication is validated when you send a message."}
             </p>
             {testResult ? (
               <p

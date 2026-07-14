@@ -32,6 +32,7 @@ describe("POST /api/connections", () => {
           baseUrl: "https://agent.example.com",
           authMode: "bearer",
           bearerToken: "secret-token",
+          sendBearerTokenOnDiscovery: true,
         }),
       }),
     );
@@ -41,6 +42,7 @@ describe("POST /api/connections", () => {
     expect(response.status).toBe(200);
     expect(body.connection.name).toBe("Agent One");
     expect(body.connection.hasToken).toBe(true);
+    expect(body.connection.sendBearerTokenOnDiscovery).toBe(true);
     expect(JSON.stringify(body)).not.toContain("secret-token");
     expect(mocks.saveConnectionToken).toHaveBeenCalledOnce();
     expect(mocks.saveConnectionToken).toHaveBeenCalledWith(

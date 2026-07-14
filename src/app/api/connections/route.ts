@@ -51,6 +51,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       baseUrl: normalizedBaseUrl,
       authMode: isBearer ? "bearer" : "none",
       hasToken,
+      sendBearerTokenOnDiscovery: body.sendBearerTokenOnDiscovery,
     });
 
     if (token) {

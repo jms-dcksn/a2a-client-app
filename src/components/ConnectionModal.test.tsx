@@ -75,10 +75,20 @@ describe("ConnectionModal", () => {
 
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Base URL")).toHaveValue("");
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Send bearer token during Agent Card discovery",
+      }),
+    ).not.toBeChecked();
 
     await user.type(screen.getByLabelText("Name"), "Fresh agent");
     await user.type(screen.getByLabelText("Base URL"), "https://fresh.example.com");
     await user.type(screen.getByLabelText("Bearer token"), "fresh-token");
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "Send bearer token during Agent Card discovery",
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledWith({
@@ -87,7 +97,28 @@ describe("ConnectionModal", () => {
       baseUrl: "https://fresh.example.com",
       authMode: "bearer",
       bearerToken: "fresh-token",
+      sendBearerTokenOnDiscovery: true,
     });
+  });
+
+  it("restores the saved discovery authentication setting when editing", () => {
+    render(
+      <ConnectionModal
+        connection={createConnection({
+          sendBearerTokenOnDiscovery: true,
+        } as Partial<ConnectionMetadata>)}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onTest={vi.fn()}
+        open
+      />,
+    );
+
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Send bearer token during Agent Card discovery",
+      }),
+    ).toBeChecked();
   });
 
   it("keeps the modal open and renders an inline save failure", async () => {

@@ -147,6 +147,7 @@ export function safeConnection(input: {
   baseUrl: string;
   authMode: "none" | "bearer";
   hasToken: boolean;
+  sendBearerTokenOnDiscovery?: boolean;
   now?: string;
 }): ConnectionMetadata {
   const now = input.now || new Date().toISOString();
@@ -157,6 +158,7 @@ export function safeConnection(input: {
     baseUrl: normalizeBaseUrl(input.baseUrl),
     authMode: input.authMode,
     hasToken: input.hasToken,
+    sendBearerTokenOnDiscovery: input.sendBearerTokenOnDiscovery === true,
     createdAt: now,
     updatedAt: now,
     discoveryStatus: "not_checked",

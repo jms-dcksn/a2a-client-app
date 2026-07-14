@@ -38,6 +38,7 @@ export interface ConnectionMetadata {
   baseUrl: string;
   authMode: AuthMode;
   hasToken: boolean;
+  sendBearerTokenOnDiscovery: boolean;
   createdAt: string;
   updatedAt: string;
   agentCard?: AgentCardSummary;
@@ -94,6 +95,7 @@ export interface ConnectionInput {
   baseUrl: string;
   authMode: AuthMode;
   bearerToken?: string;
+  sendBearerTokenOnDiscovery: boolean;
 }
 
 export interface ChatRequestInput {

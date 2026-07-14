@@ -331,6 +331,7 @@ function sanitizeConnection(value: unknown): ConnectionMetadata | undefined {
     baseUrl,
     authMode,
     hasToken,
+    sendBearerTokenOnDiscovery: readBoolean(record, "sendBearerTokenOnDiscovery") === true,
     createdAt,
     updatedAt,
     agentCard,

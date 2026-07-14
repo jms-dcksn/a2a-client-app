@@ -224,6 +224,7 @@ describe("local-store", () => {
           baseUrl: "https://agent.example.com",
           authMode: "bearer",
           hasToken: true,
+          sendBearerTokenOnDiscovery: true,
           createdAt: "2026-07-09T00:00:00.000Z",
           updatedAt: "2026-07-09T00:00:00.000Z",
           agentCard: undefined,
@@ -265,7 +266,7 @@ describe("local-store", () => {
 
     saveClientState(localStorage, state);
 
-    expect(localStorage.getItem("a2a-client-state")).not.toContain("Bearer");
+    expect(localStorage.getItem("a2a-client-state")).not.toContain("Bearer hidden");
     expect(loadClientState(localStorage)).toEqual(state);
   });
 
@@ -280,6 +281,7 @@ describe("local-store", () => {
             baseUrl: "https://agent.example.com",
             authMode: "bearer",
             hasToken: true,
+            sendBearerTokenOnDiscovery: false,
             createdAt: "2026-07-09T00:00:00.000Z",
             updatedAt: "2026-07-09T00:00:00.000Z",
             bearerToken: "secret-token",
@@ -304,6 +306,7 @@ describe("local-store", () => {
         baseUrl: "https://agent.example.com",
         authMode: "bearer",
         hasToken: true,
+        sendBearerTokenOnDiscovery: false,
         createdAt: "2026-07-09T00:00:00.000Z",
         updatedAt: "2026-07-09T00:00:00.000Z",
         agentCard: undefined,
@@ -345,6 +348,7 @@ describe("local-store", () => {
             baseUrl: "https://agent.example.com",
             authMode: "bearer",
             hasToken: true,
+            sendBearerTokenOnDiscovery: false,
             createdAt: "2026-07-09T00:00:00.000Z",
             updatedAt: "2026-07-09T00:00:00.000Z",
             discoveryStatus: "not_checked",

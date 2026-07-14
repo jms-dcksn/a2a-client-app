@@ -49,6 +49,7 @@ function parseConnections(value: unknown): ConnectionMetadata[] {
       baseUrl,
       authMode,
       hasToken: record.hasToken === true,
+      sendBearerTokenOnDiscovery: record.sendBearerTokenOnDiscovery === true,
       createdAt: typeof record.createdAt === "string" ? record.createdAt : "",
       updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "",
       discoveryStatus: record.discoveryStatus === "available"
