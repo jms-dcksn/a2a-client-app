@@ -28,6 +28,10 @@ Open `http://localhost:3000`.
 Bearer tokens entered in the UI are stored in encrypted HTTP-only cookies and
 are never returned to browser-readable state.
 
+Bearer connections authenticate A2A message calls. Agent Card discovery stays
+public by default; enable **Send bearer token during Agent Card discovery** on
+an individual connection when that agent protects its discovery endpoint.
+
 ## Create the AI Gateway API Key
 
 The key authenticates the server-side front-end agent to Vercel AI Gateway. It

@@ -37,7 +37,7 @@
 - Produces: `ConnectionInput.sendBearerTokenOnDiscovery: boolean` and `ConnectionMetadata.sendBearerTokenOnDiscovery: boolean`.
 - Produces: safe API and local-storage persistence of the boolean only.
 
-- [ ] **Step 1: Write failing model, persistence, and modal tests**
+- [x] **Step 1: Write failing model, persistence, and modal tests**
 
 Add assertions that the checkbox is unchecked for a new connection, restores a saved `true` value when editing, and submits the selected boolean. Add route and local-store assertions that a supplied `true` value survives while a missing legacy value becomes `false`.
 
@@ -54,13 +54,13 @@ expect(body.connection.sendBearerTokenOnDiscovery).toBe(true);
 expect(legacyConnection.sendBearerTokenOnDiscovery).toBe(false);
 ```
 
-- [ ] **Step 2: Run tests and verify RED**
+- [x] **Step 2: Run tests and verify RED**
 
 Run: `npm test -- --run src/components/ConnectionModal.test.tsx src/app/api/connections/route.test.ts src/lib/local-store.test.ts`
 
 Expected: FAIL because the checkbox and metadata property do not exist.
 
-- [ ] **Step 3: Implement the connection setting**
+- [x] **Step 3: Implement the connection setting**
 
 Add the required boolean to both connection interfaces. Thread it through `safeConnection`, connection save/config responses, front-end-agent request parsing, legacy sanitization, and the default connection. Read it from the modal with `formData.get("sendBearerTokenOnDiscovery") === "on"`; reset the checkbox from props in the existing effect.
 
@@ -78,13 +78,13 @@ export interface ConnectionInput {
 
 Render an unchecked-by-default checkbox labeled exactly “Send bearer token during Agent Card discovery.” Update the test-connection helper text to describe public or authenticated discovery according to its checked state.
 
-- [ ] **Step 4: Run tests and verify GREEN**
+- [x] **Step 4: Run tests and verify GREEN**
 
 Run: `npm test -- --run src/components/ConnectionModal.test.tsx src/app/api/connections/route.test.ts src/lib/local-store.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/types.ts src/lib/defaults.ts src/lib/server/http.ts src/app/api/config/route.ts src/app/api/connections/route.ts src/app/api/agent/route.ts src/lib/local-store.ts src/components/ConnectionModal.tsx src/components/ConnectionModal.test.tsx src/app/api/connections/route.test.ts src/lib/local-store.test.ts
@@ -107,7 +107,7 @@ git commit -m "feat: configure authenticated agent discovery"
 - Produces: `resolveConnectionBearerToken(connection, normalizedBaseUrl): Promise<string | undefined>`.
 - Produces: Agent Card API support for a just-entered token or an existing encrypted/default token.
 
-- [ ] **Step 1: Write failing token-resolution and Agent Card route tests**
+- [x] **Step 1: Write failing token-resolution and Agent Card route tests**
 
 Cover direct input token precedence, matching default environment token, encrypted-cookie fallback, missing token, opt-in Authorization header, and default-off header omission.
 
@@ -122,25 +122,25 @@ expect(fetch).toHaveBeenCalledWith(
 
 Add a `MISSING_TOKEN` test for an enabled connection without an input, environment, or cookie token.
 
-- [ ] **Step 2: Run tests and verify RED**
+- [x] **Step 2: Run tests and verify RED**
 
 Run: `npm test -- --run src/lib/server/connection-auth.test.ts src/app/api/agent-card/route.test.ts src/hooks/useA2AClient.test.tsx`
 
 Expected: FAIL because token resolution and authenticated discovery are absent.
 
-- [ ] **Step 3: Implement centralized token resolution and route behavior**
+- [x] **Step 3: Implement centralized token resolution and route behavior**
 
 Resolve in this order: trimmed request token, matching default-agent environment token, then encrypted connection cookie. Change `fetchAgentCard` and the test-connection path to carry `ConnectionInput`, allowing a newly typed token to be used without storing it first.
 
 When `sendBearerTokenOnDiscovery` is true, resolve the token before fetching. Return `MISSING_TOKEN` with status 401 if absent; otherwise add the Authorization header. When false, do not resolve or attach a token.
 
-- [ ] **Step 4: Run tests and verify GREEN**
+- [x] **Step 4: Run tests and verify GREEN**
 
 Run: `npm test -- --run src/lib/server/connection-auth.test.ts src/app/api/agent-card/route.test.ts src/hooks/useA2AClient.test.tsx`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/server/connection-auth.ts src/lib/server/connection-auth.test.ts src/lib/client/api.ts src/hooks/useA2AClient.ts src/app/api/agent-card/route.ts src/app/api/agent-card/route.test.ts src/hooks/useA2AClient.test.tsx
@@ -159,7 +159,7 @@ git commit -m "feat: authenticate agent card connection tests"
 - Consumes: `resolveConnectionBearerToken` from Task 2.
 - Produces: optional authenticated discovery for direct chat and orchestrated remote-agent calls.
 
-- [ ] **Step 1: Write failing discovery-header tests**
+- [x] **Step 1: Write failing discovery-header tests**
 
 For each path, assert that enabled discovery includes the bearer header and disabled discovery omits it while the later message request still includes its existing header.
 
@@ -175,23 +175,23 @@ expect(fetchMock).toHaveBeenNthCalledWith(
 
 Add missing-token coverage for enabled discovery.
 
-- [ ] **Step 2: Run tests and verify RED**
+- [x] **Step 2: Run tests and verify RED**
 
 Run: `npm test -- --run src/app/api/chat/route.test.ts src/lib/server/a2a-remote.test.ts`
 
 Expected: FAIL because discovery requests currently omit Authorization.
 
-- [ ] **Step 3: Implement opt-in headers in both paths**
+- [x] **Step 3: Implement opt-in headers in both paths**
 
 Use the shared resolver. In direct chat, pass the resolved message token to discovery only when opted in. In `discoverRemoteAgent`, resolve before discovery when needed, attach the header conditionally, and keep the resolved token for the subsequent message request.
 
-- [ ] **Step 4: Run tests and verify GREEN**
+- [x] **Step 4: Run tests and verify GREEN**
 
 Run: `npm test -- --run src/app/api/chat/route.test.ts src/lib/server/a2a-remote.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/app/api/chat/route.ts src/app/api/chat/route.test.ts src/lib/server/a2a-remote.ts src/lib/server/a2a-remote.test.ts
@@ -208,11 +208,11 @@ git commit -m "feat: authenticate runtime agent discovery"
 - Consumes: completed behavior from Tasks 1–3.
 - Produces: concise setup guidance and checked plan state.
 
-- [ ] **Step 1: Update README guidance**
+- [x] **Step 1: Update README guidance**
 
 State that bearer tokens always authenticate message calls for bearer connections, while Agent Card authentication is an explicit per-connection checkbox that defaults off.
 
-- [ ] **Step 2: Run full verification**
+- [x] **Step 2: Run full verification**
 
 Run:
 
@@ -225,7 +225,7 @@ git diff --check
 
 Expected: all commands exit 0.
 
-- [ ] **Step 3: Mark completed plan checkboxes and commit**
+- [x] **Step 3: Mark completed plan checkboxes and commit**
 
 ```bash
 git add README.md docs/superpowers/plans/2026-07-14-authenticated-agent-card-discovery.md
