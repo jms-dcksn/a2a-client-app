@@ -93,7 +93,10 @@ describe("POST /api/agent", () => {
         capabilities: { streaming: true },
         jsonRpcUrl: "https://agent.example.com/rpc",
       },
-      jsonRpcUrl: "https://agent.example.com/rpc",
+      jsonRpcEndpoint: {
+        url: "https://agent.example.com/rpc",
+        protocolVersion: "1.0",
+      },
     });
   });
 

@@ -1,5 +1,9 @@
 import type { UIMessage } from "ai";
-import type { AgentCardSummary, ConnectionMetadata } from "@/lib/types";
+import type {
+  A2AJsonRpcEndpoint,
+  AgentCardSummary,
+  ConnectionMetadata,
+} from "@/lib/types";
 
 export type DelegationState =
   | "discovery_failed"
@@ -48,7 +52,7 @@ export interface AgentChatRequest {
 export interface DiscoveredRemoteAgent {
   connection: ConnectionMetadata;
   card: AgentCardSummary;
-  jsonRpcUrl: string;
+  jsonRpcEndpoint: A2AJsonRpcEndpoint;
   bearerToken?: string;
 }
 

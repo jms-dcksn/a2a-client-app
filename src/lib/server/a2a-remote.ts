@@ -6,7 +6,7 @@ import {
   buildSendStreamingMessageRequest,
   extractAssistantText,
   normalizeAgentCard,
-  selectJsonRpcUrl,
+  selectJsonRpcEndpoint,
 } from "@/lib/a2a/protocol";
 import { parseSseStream } from "@/lib/a2a/streaming";
 import { appendRawA2AEvent } from "@/lib/a2a/raw-events";
@@ -138,8 +138,17 @@ export async function discoverRemoteAgent(
   }
 
   const card = normalizeAgentCard(rawCard);
-  const jsonRpcUrl = resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card), baseUrl);
-  return { connection: { ...connection, baseUrl }, card, jsonRpcUrl, bearerToken };
+  const selectedEndpoint = selectJsonRpcEndpoint(card);
+  const jsonRpcEndpoint = {
+    ...selectedEndpoint,
+    url: resolveAllowedJsonRpcUrl(selectedEndpoint.url, baseUrl),
+  };
+  return {
+    connection: { ...connection, baseUrl },
+    card,
+    jsonRpcEndpoint,
+    bearerToken,
+  };
 }
 
 function baseEvent(
@@ -168,7 +177,8 @@ function parseStreamingEvent(payload: unknown): {
   }
 
   const result = asRecord(root.result ?? payload);
-  const task = asRecord(result.task);
+  const kind = readString(result, "kind")?.toLowerCase();
+  const task = kind === "task" ? result : asRecord(result.task);
   if (Object.keys(task).length > 0) {
     const status = asRecord(task.status);
     let text = "";
@@ -184,7 +194,10 @@ function parseStreamingEvent(payload: unknown): {
     };
   }
 
-  const statusUpdate = asRecord(result.statusUpdate ?? result.status_update);
+  const statusUpdate =
+    kind === "status-update" || kind === "status_update" || kind === "statusupdate"
+      ? result
+      : asRecord(result.statusUpdate ?? result.status_update);
   if (Object.keys(statusUpdate).length > 0) {
     const status = asRecord(statusUpdate.status);
     return {
@@ -195,7 +208,10 @@ function parseStreamingEvent(payload: unknown): {
     };
   }
 
-  const artifactUpdate = asRecord(result.artifactUpdate ?? result.artifact_update);
+  const artifactUpdate =
+    kind === "artifact-update" || kind === "artifact_update" || kind === "artifactupdate"
+      ? result
+      : asRecord(result.artifactUpdate ?? result.artifact_update);
   if (Object.keys(artifactUpdate).length > 0) {
     const text = collectText(artifactUpdate.artifact);
     return {
@@ -207,11 +223,12 @@ function parseStreamingEvent(payload: unknown): {
     };
   }
 
-  const message = asRecord(result.message);
+  const message = kind === "message" ? result : asRecord(result.message);
   if (Object.keys(message).length > 0) {
     return {
       state: "completed",
       text: collectText(message) || undefined,
+      taskId: readString(message, "taskId", "task_id"),
       contextId: readString(message, "contextId", "context_id"),
     };
   }
@@ -234,8 +251,16 @@ export async function sendRemoteTask(input: {
     getOrchestratorConfig().remoteTimeoutMs,
   );
   const request = streaming
-    ? buildSendStreamingMessageRequest({ text: input.task, contextId: input.contextId })
-    : buildSendMessageRequest({ text: input.task, contextId: input.contextId });
+    ? buildSendStreamingMessageRequest({
+        text: input.task,
+        contextId: input.contextId,
+        protocolVersion: agent.jsonRpcEndpoint.protocolVersion,
+      })
+    : buildSendMessageRequest({
+        text: input.task,
+        contextId: input.contextId,
+        protocolVersion: agent.jsonRpcEndpoint.protocolVersion,
+      });
 
   if (!streaming) {
     await input.onEvent({ ...baseEvent(agent, protocol), state: "waiting" });
@@ -243,11 +268,13 @@ export async function sendRemoteTask(input: {
 
   let response: Response;
   try {
-    response = await fetch(agent.jsonRpcUrl, {
+    response = await fetch(agent.jsonRpcEndpoint.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "A2A-Version": "1.0",
+        ...(agent.jsonRpcEndpoint.protocolVersion === "1.0"
+          ? { "A2A-Version": "1.0" }
+          : {}),
         ...(streaming ? { Accept: "text/event-stream" } : {}),
         ...(agent.bearerToken
           ? { Authorization: `Bearer ${agent.bearerToken}` }

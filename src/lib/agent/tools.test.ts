@@ -29,7 +29,10 @@ function agent(id: string, name: string): DiscoveredRemoteAgent {
       capabilities: { streaming: true },
       jsonRpcUrl: `https://${id}.example.com/rpc`,
     },
-    jsonRpcUrl: `https://${id}.example.com/rpc`,
+    jsonRpcEndpoint: {
+      url: `https://${id}.example.com/rpc`,
+      protocolVersion: "1.0",
+    },
   };
 }
 

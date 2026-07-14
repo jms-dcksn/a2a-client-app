@@ -76,7 +76,10 @@ describe("A2A remote transport", () => {
 
     expect(agent.card.name).toBe("Fresh Agent");
     expect(agent.card.capabilities?.streaming).toBe(true);
-    expect(agent.jsonRpcUrl).toBe("https://agent.example.com/custom-rpc");
+    expect(agent.jsonRpcEndpoint).toEqual({
+      url: "https://agent.example.com/custom-rpc",
+      protocolVersion: "1.0",
+    });
     expect(agent.bearerToken).toBe("remote-secret");
     expect(mocks.readConnectionToken).toHaveBeenCalledWith(
       "conn-1",
@@ -88,6 +91,32 @@ describe("A2A remote transport", () => {
         headers: { Authorization: "Bearer remote-secret" },
       }),
     );
+  });
+
+  it("discovers the verified UiPath v0.3 top-level JSON-RPC endpoint", async () => {
+    const endpoint =
+      "https://agent.example.com/tenant/agenthub_/a2a/agent/version";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          name: "KYC_DocumentationValidationConversational",
+          url: endpoint,
+          protocolVersion: "0.3.0",
+          preferredTransport: null,
+          additionalInterfaces: [],
+          capabilities: { streaming: true },
+          skills: [{ id: "chat", name: "KYC chat" }],
+        }),
+      ),
+    );
+
+    const agent = await discoverRemoteAgent(connection());
+
+    expect(agent.jsonRpcEndpoint).toEqual({
+      url: endpoint,
+      protocolVersion: "0.3",
+    });
   });
 
   it("rejects authenticated discovery before fetching when no token is available", async () => {
@@ -211,7 +240,10 @@ describe("A2A remote transport", () => {
           capabilities: { streaming: true },
           jsonRpcUrl: "https://agent.example.com/rpc",
         },
-        jsonRpcUrl: "https://agent.example.com/rpc",
+        jsonRpcEndpoint: {
+          url: "https://agent.example.com/rpc",
+          protocolVersion: "1.0",
+        },
         bearerToken: "remote-secret",
       },
       task: "Research A2A streaming",
@@ -264,6 +296,113 @@ describe("A2A remote transport", () => {
     });
   });
 
+  it("uses message/stream and parses direct UiPath v0.3 stream results", async () => {
+    const endpoint =
+      "https://agent.example.com/tenant/agenthub_/a2a/agent/version";
+    const fetchMock = vi.fn().mockResolvedValue(
+      sseResponse([
+        {
+          jsonrpc: "2.0",
+          result: {
+            kind: "task",
+            id: "task-v03",
+            contextId: "context-v03",
+            status: { state: "submitted" },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          result: {
+            kind: "status-update",
+            taskId: "task-v03",
+            contextId: "context-v03",
+            status: {
+              state: "working",
+              message: {
+                kind: "message",
+                parts: [{ kind: "text", text: "Checking documents" }],
+              },
+            },
+            final: false,
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          result: {
+            kind: "artifact-update",
+            taskId: "task-v03",
+            contextId: "context-v03",
+            artifact: {
+              parts: [{ kind: "text", text: "KYC documents are valid" }],
+            },
+            lastChunk: true,
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          result: {
+            kind: "status-update",
+            taskId: "task-v03",
+            contextId: "context-v03",
+            status: { state: "completed" },
+            final: true,
+          },
+        },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onEvent = vi.fn();
+
+    const result = await sendRemoteTask({
+      agent: {
+        connection: connection(),
+        card: {
+          name: "UiPath Agent",
+          skills: [],
+          capabilities: { streaming: true },
+          jsonRpcUrl: endpoint,
+          jsonRpcProtocolVersion: "0.3",
+        },
+        jsonRpcEndpoint: { url: endpoint, protocolVersion: "0.3" },
+        bearerToken: "remote-secret",
+      },
+      task: "Validate KYC documents",
+      contextId: "existing-context",
+      onEvent,
+    });
+
+    const requestInit = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(requestInit.headers).toEqual({
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      Authorization: "Bearer remote-secret",
+    });
+    expect(JSON.parse(String(requestInit.body))).toMatchObject({
+      method: "message/stream",
+      params: {
+        message: {
+          kind: "message",
+          contextId: "existing-context",
+          parts: [{ kind: "text", text: "Validate KYC documents" }],
+        },
+        configuration: { acceptedOutputModes: ["text/plain"] },
+      },
+    });
+    expect(onEvent.mock.calls.map(([event]) => event.state)).toEqual([
+      "submitted",
+      "working",
+      "artifact",
+      "completed",
+    ]);
+    expect(result).toEqual({
+      text: "KYC documents are valid",
+      taskId: "task-v03",
+      contextId: "context-v03",
+      terminalState: "completed",
+      protocol: "streaming",
+    });
+  });
+
   it("uses unary SendMessage without fabricated remote progress", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       Response.json({
@@ -288,7 +427,10 @@ describe("A2A remote transport", () => {
           capabilities: { streaming: false },
           jsonRpcUrl: "https://agent.example.com/rpc",
         },
-        jsonRpcUrl: "https://agent.example.com/rpc",
+        jsonRpcEndpoint: {
+          url: "https://agent.example.com/rpc",
+          protocolVersion: "1.0",
+        },
       },
       task: "Answer directly",
       onEvent,
@@ -313,6 +455,74 @@ describe("A2A remote transport", () => {
     });
   });
 
+  it("uses the verified UiPath v0.3 unary request and direct message result", async () => {
+    const endpoint =
+      "https://agent.example.com/tenant/agenthub_/a2a/agent/version";
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        jsonrpc: "2.0",
+        id: "request-uipath",
+        result: {
+          kind: "message",
+          role: "agent",
+          parts: [{ kind: "text", text: "A2A probe successful" }],
+          messageId: "",
+          taskId: "task-uipath",
+          contextId: "context-uipath",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onEvent = vi.fn();
+
+    const result = await sendRemoteTask({
+      agent: {
+        connection: connection(),
+        card: {
+          name: "UiPath Agent",
+          skills: [],
+          capabilities: { streaming: false },
+          jsonRpcUrl: endpoint,
+          jsonRpcProtocolVersion: "0.3",
+        },
+        jsonRpcEndpoint: { url: endpoint, protocolVersion: "0.3" },
+        bearerToken: "remote-secret",
+      },
+      task: "Run the KYC check",
+      contextId: "existing-context",
+      onEvent,
+    });
+
+    const requestInit = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(fetchMock.mock.calls[0][0]).toBe(endpoint);
+    expect(requestInit.headers).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Bearer remote-secret",
+    });
+    expect(JSON.parse(String(requestInit.body))).toMatchObject({
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          contextId: "existing-context",
+          role: "user",
+          parts: [{ kind: "text", text: "Run the KYC check" }],
+        },
+        configuration: {
+          acceptedOutputModes: ["text/plain"],
+          blocking: true,
+        },
+      },
+    });
+    expect(result).toEqual({
+      text: "A2A probe successful",
+      taskId: "task-uipath",
+      contextId: "context-uipath",
+      terminalState: "completed",
+      protocol: "unary",
+    });
+  });
+
   it("maps a rejected bearer token to UNAUTHORIZED", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
 
@@ -326,7 +536,10 @@ describe("A2A remote transport", () => {
             capabilities: { streaming: false },
             jsonRpcUrl: "https://agent.example.com/rpc",
           },
-          jsonRpcUrl: "https://agent.example.com/rpc",
+          jsonRpcEndpoint: {
+            url: "https://agent.example.com/rpc",
+            protocolVersion: "1.0",
+          },
           bearerToken: "bad-token",
         },
         task: "Fail",
@@ -353,7 +566,10 @@ describe("A2A remote transport", () => {
             capabilities: { streaming: false },
             jsonRpcUrl: "https://agent.example.com/rpc",
           },
-          jsonRpcUrl: "https://agent.example.com/rpc",
+          jsonRpcEndpoint: {
+            url: "https://agent.example.com/rpc",
+            protocolVersion: "1.0",
+          },
         },
         task: "Stop",
         signal: controller.signal,
