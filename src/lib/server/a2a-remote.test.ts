@@ -188,6 +188,21 @@ describe("A2A remote transport", () => {
       "artifact",
       "completed",
     ]);
+    const emitted = onEvent.mock.calls.map(([event]) => event);
+    expect(emitted.at(-1)?.rawEvents).toEqual([
+      expect.objectContaining({
+        result: expect.objectContaining({ task: expect.any(Object) }),
+      }),
+      expect.objectContaining({
+        result: expect.objectContaining({ statusUpdate: expect.any(Object) }),
+      }),
+      expect.objectContaining({
+        result: expect.objectContaining({ artifactUpdate: expect.any(Object) }),
+      }),
+      expect.objectContaining({
+        result: expect.objectContaining({ statusUpdate: expect.any(Object) }),
+      }),
+    ]);
     expect(result).toEqual({
       text: "Final remote answer",
       taskId: "task-1",
@@ -234,6 +249,10 @@ describe("A2A remote transport", () => {
       "waiting",
       "completed",
     ]);
+    expect(onEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+      state: "completed",
+      rawEvents: [expect.objectContaining({ result: expect.any(Object) })],
+    }));
     expect(result).toMatchObject({
       text: "Unary answer",
       taskId: "task-unary",

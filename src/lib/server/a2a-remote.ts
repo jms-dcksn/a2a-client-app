@@ -9,6 +9,7 @@ import {
   selectJsonRpcUrl,
 } from "@/lib/a2a/protocol";
 import { parseSseStream } from "@/lib/a2a/streaming";
+import { appendRawA2AEvent } from "@/lib/a2a/raw-events";
 import type {
   DelegationEvent,
   DelegationState,
@@ -296,13 +297,15 @@ export async function sendRemoteTask(input: {
   }
 
   if (!streaming) {
-    const result = extractAssistantText(await response.json());
+    const payload = await response.json();
+    const result = extractAssistantText(payload);
     await input.onEvent({
       ...baseEvent(agent, protocol),
       state: "completed",
       remoteText: result.text,
       taskId: result.taskId,
       contextId: result.contextId,
+      rawEvents: appendRawA2AEvent([], payload),
     });
     return {
       ...result,
@@ -319,11 +322,13 @@ export async function sendRemoteTask(input: {
   let taskId: string | undefined;
   let contextId: string | undefined;
   let terminalState: RemoteAgentResult["terminalState"] | undefined;
+  let rawEvents: unknown[] = [];
 
   await parseSseStream(
     response.body,
     async (payload) => {
       const event = parseStreamingEvent(payload);
+      rawEvents = appendRawA2AEvent(rawEvents, payload);
       latestText = event.text || latestText;
       taskId = event.taskId || taskId;
       contextId = event.contextId || contextId;
@@ -337,6 +342,7 @@ export async function sendRemoteTask(input: {
         remoteText: event.text,
         taskId,
         contextId,
+        rawEvents,
       });
     },
     signal,

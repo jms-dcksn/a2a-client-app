@@ -26,6 +26,8 @@ export interface DelegationEvent {
   remoteText?: string;
   protocol?: "streaming" | "unary";
   errorCode?: string;
+  progressStates?: DelegationState[];
+  rawEvents?: unknown[];
 }
 
 export interface AgentDataParts extends Record<string, unknown> {

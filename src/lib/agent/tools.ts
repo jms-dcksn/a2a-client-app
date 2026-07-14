@@ -10,6 +10,7 @@ import { createToolName, describeRemoteAgentTool } from "./catalog";
 import type {
   AgentUIMessage,
   DelegationEvent,
+  DelegationState,
   DiscoveredRemoteAgent,
   RemoteContextMap,
 } from "./types";
@@ -78,6 +79,8 @@ export function createRemoteAgentTools(options: {
         delegationCount += 1;
 
         const delegationId = execution.toolCallId;
+        let progressStates: DelegationState[] = ["delegated"];
+        let rawEvents: unknown[] = [];
         const common = {
           connectionId: agent.connection.id,
           agentName: agent.card.name,
@@ -91,6 +94,7 @@ export function createRemoteAgentTools(options: {
           protocol: agent.card.capabilities?.streaming === true
             ? "streaming"
             : "unary",
+          progressStates,
         });
 
         try {
@@ -100,10 +104,16 @@ export function createRemoteAgentTools(options: {
             contextId: options.contexts[agent.connection.id],
             signal: options.signal || execution.abortSignal,
             onEvent: (event) => {
+              if (progressStates.at(-1) !== event.state) {
+                progressStates = [...progressStates, event.state];
+              }
+              rawEvents = event.rawEvents || rawEvents;
               writeDelegation(options.writer, delegationId, {
                 ...event,
                 delegationId,
                 skillId,
+                progressStates,
+                rawEvents,
               });
             },
           });
@@ -115,11 +125,16 @@ export function createRemoteAgentTools(options: {
           };
         } catch (error) {
           const failure = sanitizeError(error);
+          if (progressStates.at(-1) !== "failed") {
+            progressStates = [...progressStates, "failed"];
+          }
           writeDelegation(options.writer, delegationId, {
             ...common,
             state: "failed",
             detail: failure.message,
             errorCode: failure.code,
+            progressStates,
+            rawEvents,
           });
           return {
             ok: false,

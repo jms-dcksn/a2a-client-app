@@ -79,6 +79,14 @@ describe("createRemoteAgentTools", () => {
         state: "working",
         detail: "Searching",
         protocol: "streaming",
+        rawEvents: [{ sequence: 1 }],
+      });
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "completed",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
       });
       return {
         text: "Remote result",
@@ -125,6 +133,15 @@ describe("createRemoteAgentTools", () => {
         state: "working",
       }),
     });
+    expect(write).toHaveBeenLastCalledWith({
+      type: "data-delegation",
+      id: "call-1",
+      data: expect.objectContaining({
+        state: "completed",
+        progressStates: ["delegated", "working", "completed"],
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
+      }),
+    });
     expect(output).toEqual({
       ok: true,
       agentName: "Research Agent",
@@ -164,11 +181,18 @@ describe("createRemoteAgentTools", () => {
 
   it("returns sanitized structured failures and writes a failed state", async () => {
     const write = vi.fn();
-    mocks.sendRemoteTask.mockRejectedValue(
-      Object.assign(new Error("The bearer token was rejected"), {
+    mocks.sendRemoteTask.mockImplementation(async ({ onEvent }) => {
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "working",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }],
+      });
+      throw Object.assign(new Error("The bearer token was rejected"), {
         code: "UNAUTHORIZED",
-      }),
-    );
+      });
+    });
     const tools = createRemoteAgentTools({
       agents: [agent("one", "Research Agent")],
       contexts: {},
@@ -194,6 +218,8 @@ describe("createRemoteAgentTools", () => {
       data: expect.objectContaining({
         state: "failed",
         errorCode: "UNAUTHORIZED",
+        progressStates: ["delegated", "working", "failed"],
+        rawEvents: [{ sequence: 1 }],
       }),
     });
   });
