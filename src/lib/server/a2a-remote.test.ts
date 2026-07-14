@@ -98,12 +98,39 @@ describe("A2A remote transport", () => {
     await expect(
       discoverRemoteAgent(
         connection({
+          authMode: "none",
           hasToken: false,
           sendBearerTokenOnDiscovery: true,
         }),
       ),
     ).rejects.toMatchObject({ code: "MISSING_TOKEN" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("omits the bearer token from discovery when authentication is disabled", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        name: "Public Card Agent",
+        skills: [],
+        supportedInterfaces: [
+          {
+            protocolBinding: "JSONRPC",
+            url: "https://agent.example.com/rpc",
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await discoverRemoteAgent(connection());
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock.mock.calls[0][1]?.headers ?? {}).not.toHaveProperty(
+      "Authorization",
+    );
   });
 
   it("rejects a discovered JSON-RPC interface on another origin", async () => {

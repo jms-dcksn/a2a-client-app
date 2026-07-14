@@ -214,6 +214,14 @@ describe("POST /api/chat", () => {
 
     expect(mocks.readConnectionToken).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock.mock.calls[0][1]?.headers ?? {}).not.toHaveProperty(
+      "Authorization",
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       "https://agent.example.com/rpc",
       expect.objectContaining({

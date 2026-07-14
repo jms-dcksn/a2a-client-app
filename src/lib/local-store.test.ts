@@ -496,6 +496,25 @@ describe("local-store", () => {
     expect(loaded.connections[0].rawAgentCard).toEqual(rawAgentCard);
   });
 
+  it("retains authenticated discovery when the runtime default keeps the same base URL", () => {
+    const storedDefault = {
+      ...getDefaultConnection(),
+      sendBearerTokenOnDiscovery: true,
+    };
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [storedDefault],
+        sessions: [],
+        messages: [],
+      }),
+    );
+
+    const loaded = loadClientState(localStorage, getDefaultConnection());
+
+    expect(loaded.connections[0].sendBearerTokenOnDiscovery).toBe(true);
+  });
+
   it("merges a changed runtime default without removing custom connections", () => {
     const storedDefault = {
       ...getDefaultConnection(),

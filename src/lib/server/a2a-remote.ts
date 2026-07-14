@@ -87,7 +87,11 @@ export async function discoverRemoteAgent(
 ): Promise<DiscoveredRemoteAgent> {
   const baseUrl = normalizeBaseUrl(connection.baseUrl);
   const bearerToken = await resolveConnectionBearerToken(connection, baseUrl);
-  if (connection.authMode === "bearer" && !bearerToken) {
+  if (
+    (connection.authMode === "bearer" ||
+      connection.sendBearerTokenOnDiscovery) &&
+    !bearerToken
+  ) {
     throw new A2AClientError(
       "This agent requires a bearer token",
       "MISSING_TOKEN",

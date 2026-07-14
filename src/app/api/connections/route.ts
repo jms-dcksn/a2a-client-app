@@ -31,7 +31,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const token = body.bearerToken?.trim();
     const normalizedBaseUrl = normalizeBaseUrl(body.baseUrl);
-    const isBearer = Boolean(token) || body.authMode === "bearer";
+    const isBearer =
+      Boolean(token) ||
+      body.authMode === "bearer" ||
+      body.sendBearerTokenOnDiscovery;
     let hasToken = Boolean(token);
 
     if (!token && body.id) {

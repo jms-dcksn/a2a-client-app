@@ -405,6 +405,9 @@ function mergeRuntimeDefault(
       hasToken: sameBaseUrl
         ? connection.hasToken || defaultConnection.hasToken
         : defaultConnection.hasToken,
+      sendBearerTokenOnDiscovery: sameBaseUrl
+        ? connection.sendBearerTokenOnDiscovery
+        : defaultConnection.sendBearerTokenOnDiscovery,
       agentCard: sameBaseUrl ? connection.agentCard : undefined,
       rawAgentCard: sameBaseUrl ? connection.rawAgentCard : undefined,
       discoveryStatus: sameBaseUrl

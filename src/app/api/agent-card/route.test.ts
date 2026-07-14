@@ -143,6 +143,9 @@ describe("POST /api/agent-card", () => {
       "https://agent.example.com/.well-known/agent-card.json",
       expect.objectContaining({ method: "GET" }),
     );
+    expect(vi.mocked(fetch).mock.calls[0][1]?.headers ?? {}).not.toHaveProperty(
+      "Authorization",
+    );
   });
 
   it("returns INVALID_REQUEST for an invalid base URL", async () => {
