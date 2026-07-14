@@ -5,7 +5,10 @@ import {
 } from "ai";
 import { z } from "zod";
 import { A2AClientError } from "@/lib/a2a/protocol";
-import { appendRemoteResponseText } from "@/lib/a2a/response-text";
+import {
+  appendRemoteResponseChunk,
+  type RemoteResponseAccumulator,
+} from "@/lib/a2a/response-text";
 import { sendRemoteTask } from "@/lib/server/a2a-remote";
 import { createToolName, describeRemoteAgentTool } from "./catalog";
 import type {
@@ -94,8 +97,7 @@ export function createRemoteAgentTools(options: {
         const delegationId = execution.toolCallId;
         let progressStates: DelegationState[] = ["delegated"];
         let rawEvents: unknown[] = [];
-        let responseText = "";
-        let responseSource: DelegationEvent["responseSource"];
+        let remoteResponse: RemoteResponseAccumulator = { text: "" };
         const protocol: NonNullable<DelegationEvent["protocol"]> =
           agent.card.capabilities?.streaming === true
           ? "streaming"
@@ -125,23 +127,18 @@ export function createRemoteAgentTools(options: {
                 progressStates = [...progressStates, event.state];
               }
               rawEvents = event.rawEvents || rawEvents;
-              const sourceChanged = Boolean(
-                event.responseSource &&
-                responseSource &&
-                event.responseSource !== responseSource,
-              );
-              responseText = appendRemoteResponseText(
-                sourceChanged ? "" : responseText,
+              remoteResponse = appendRemoteResponseChunk(
+                remoteResponse,
                 event.responseText || "",
+                event.responseSource,
                 event.responseAppend,
               );
-              responseSource = event.responseSource || responseSource;
-              if (responseText) {
+              if (remoteResponse.text) {
                 writeRemoteResponse(options.writer, {
                   delegationId,
                   connectionId: agent.connection.id,
                   agentName: agent.card.name,
-                  text: responseText,
+                  text: remoteResponse.text,
                   state: event.state === "completed"
                     ? "complete"
                     : ["failed", "canceled", "rejected", "interrupted"].includes(event.state)
@@ -169,12 +166,12 @@ export function createRemoteAgentTools(options: {
           if (progressStates.at(-1) !== "failed") {
             progressStates = [...progressStates, "failed"];
           }
-          if (responseText) {
+          if (remoteResponse.text) {
             writeRemoteResponse(options.writer, {
               delegationId,
               connectionId: agent.connection.id,
               agentName: agent.card.name,
-              text: responseText,
+              text: remoteResponse.text,
               state: "failed",
             });
           }

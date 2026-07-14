@@ -10,7 +10,10 @@ import {
 } from "@/lib/a2a/protocol";
 import { parseSseStream } from "@/lib/a2a/streaming";
 import { appendRawA2AEvent } from "@/lib/a2a/raw-events";
-import { appendRemoteResponseText } from "@/lib/a2a/response-text";
+import {
+  appendRemoteResponseChunk,
+  type RemoteResponseAccumulator,
+} from "@/lib/a2a/response-text";
 import type {
   DelegationEvent,
   DelegationState,
@@ -341,29 +344,23 @@ export async function sendRemoteTask(input: {
     throw new A2AClientError("A2A stream did not include a body", "INVALID_RESPONSE", 502);
   }
 
-  let latestText = "";
+  let responseText: RemoteResponseAccumulator = { text: "" };
   let taskId: string | undefined;
   let contextId: string | undefined;
   let terminalState: RemoteAgentResult["terminalState"] | undefined;
   let rawEvents: unknown[] = [];
-  let responseSource: DelegationEvent["responseSource"];
 
   await parseSseStream(
     response.body,
     async (payload) => {
       const event = parseStreamingEvent(payload);
       rawEvents = appendRawA2AEvent(rawEvents, payload);
-      const sourceChanged = Boolean(
-        event.responseSource &&
-        responseSource &&
-        event.responseSource !== responseSource,
-      );
-      latestText = appendRemoteResponseText(
-        sourceChanged ? "" : latestText,
+      responseText = appendRemoteResponseChunk(
+        responseText,
         event.responseText || "",
+        event.responseSource,
         event.responseAppend,
       );
-      responseSource = event.responseSource || responseSource;
       taskId = event.taskId || taskId;
       contextId = event.contextId || contextId;
       if (isTerminalState(event.state)) {
@@ -387,12 +384,12 @@ export async function sendRemoteTask(input: {
   if (!terminalState) {
     throw new A2AClientError("A2A stream ended before a terminal state", "INVALID_RESPONSE", 502);
   }
-  if (!latestText && terminalState === "completed") {
+  if (!responseText.text && terminalState === "completed") {
     throw new A2AClientError("A2A response did not include assistant text", "INVALID_RESPONSE");
   }
 
   return {
-    text: latestText,
+    text: responseText.text,
     taskId,
     contextId,
     terminalState,

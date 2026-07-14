@@ -345,7 +345,13 @@ describe("A2A remote transport", () => {
             kind: "status-update",
             taskId: "task-v03",
             contextId: "context-v03",
-            status: { state: "completed" },
+            status: {
+              state: "completed",
+              message: {
+                kind: "message",
+                parts: [{ kind: "text", text: "Completed" }],
+              },
+            },
             final: true,
           },
         },
@@ -404,6 +410,11 @@ describe("A2A remote transport", () => {
       state: "artifact",
       responseText: "KYC documents are valid",
       responseAppend: true,
+    }));
+    expect(onEvent.mock.calls[3][0]).toEqual(expect.objectContaining({
+      state: "completed",
+      responseText: "Completed",
+      responseSource: "status",
     }));
     expect(result).toEqual({
       text: "KYC documents are valid",

@@ -366,12 +366,12 @@ git commit -m "docs: record remote response implementation"
 Only include `README.md` if setup or user-visible behavior requires a concise
 update.
 
-- [x] **Step 4: Merge the feature branch into local main**
+- [ ] **Step 4: Merge the feature branch into local main**
 
 From the primary checkout, switch to `main`, merge the feature branch without
 rewriting history, and resolve only conflicts caused by the planned files.
 
-- [x] **Step 5: Verify the merged result on main**
+- [ ] **Step 5: Verify the merged result on main**
 
 Run: `npm test`
 
@@ -385,7 +385,7 @@ Run: `npm run build`
 
 Expected: exit 0 and a successful Next.js production build.
 
-- [x] **Step 6: Confirm final repository state**
+- [ ] **Step 6: Confirm final repository state**
 
 Run: `git status --short --branch`
 

@@ -44,6 +44,7 @@ describe("RemoteAgentResponseCard", () => {
     );
     expect(within(article).getByRole("table")).toBeInTheDocument();
     expect(within(article).getByText('{"ok":true}')).toBeInTheDocument();
+    expect(article.querySelector("pre code")).toHaveClass("bg-transparent", "text-inherit");
     expect(container.querySelector("script")).not.toBeInTheDocument();
   });
 

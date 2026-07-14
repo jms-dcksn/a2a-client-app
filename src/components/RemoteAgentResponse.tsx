@@ -48,7 +48,11 @@ export function RemoteAgentResponseCard({
             ),
             code: ({ children, className }) => (
               <code
-                className={`${className || ""} rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]`}
+                className={`${className || ""} font-mono text-[0.9em] ${
+                  className?.startsWith("language-")
+                    ? "bg-transparent p-0 text-inherit"
+                    : "rounded bg-slate-100 px-1 py-0.5 text-slate-900"
+                }`}
               >
                 {children}
               </code>

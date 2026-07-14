@@ -192,10 +192,26 @@ describe("createRemoteAgentTools", () => {
   });
 
   it("allows sequential calls and rejects a fourth delegation", async () => {
+    mocks.sendRemoteTask.mockImplementation(async ({ task, onEvent }) => {
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "completed",
+        responseText: task,
+        responseSource: "message",
+        protocol: "streaming",
+      });
+      return {
+        text: task,
+        terminalState: "completed",
+        protocol: "streaming",
+      };
+    });
+    const write = vi.fn();
     const tools = createRemoteAgentTools({
       agents: [agent("one", "Research Agent")],
       contexts: {},
-      writer: { write: vi.fn() } as unknown as UIMessageStreamWriter<AgentUIMessage>,
+      writer: { write } as unknown as UIMessageStreamWriter<AgentUIMessage>,
       maxDelegations: 3,
     });
     const remoteTool = Object.values(tools)[0];
@@ -209,6 +225,11 @@ describe("createRemoteAgentTools", () => {
     );
 
     expect(mocks.sendRemoteTask).toHaveBeenCalledTimes(3);
+    expect(write.mock.calls
+      .map(([part]) => part)
+      .filter((part) => part.type === "data-remote-response")
+      .map((part) => part.id))
+      .toEqual(["response-call-1", "response-call-2", "response-call-3"]);
     expect(fourth).toEqual({
       ok: false,
       code: "DELEGATION_LIMIT",

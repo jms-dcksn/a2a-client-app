@@ -40,6 +40,7 @@ function readRemoteResponse(value: unknown): RemoteAgentResponse | undefined {
     typeof response.connectionId !== "string" ||
     typeof response.agentName !== "string" ||
     typeof response.text !== "string" ||
+    !response.text.trim() ||
     !["streaming", "complete", "failed"].includes(String(response.state))
   ) {
     return undefined;

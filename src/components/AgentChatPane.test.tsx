@@ -165,6 +165,38 @@ describe("AgentChatPane", () => {
     expect(mocks.stop).toHaveBeenCalledTimes(1);
   });
 
+  it("does not render an empty live remote response card", () => {
+    mocks.useChat.mockReturnValue({
+      messages: [{
+        id: "assistant-empty",
+        role: "assistant",
+        parts: [{
+          type: "data-remote-response",
+          id: "response-empty",
+          data: {
+            delegationId: "call-empty",
+            connectionId: "conn-1",
+            agentName: "Research Agent",
+            text: "",
+            state: "streaming",
+          },
+        }],
+      }],
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane();
+
+    expect(screen.queryByRole("article", {
+      name: "Response from Research Agent",
+    })).not.toBeInTheDocument();
+  });
+
   it("offers retry after an agent stream error", async () => {
     const user = userEvent.setup();
     mocks.useChat.mockReturnValue({
