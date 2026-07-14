@@ -69,6 +69,78 @@ describe("local-store", () => {
     });
   });
 
+  it("bounds and filters persisted delegation histories", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [],
+        sessions: [],
+        messages: [],
+        chatMode: "agent",
+        agentSessions: [
+          {
+            id: "agent-session-1",
+            title: "Agent chat",
+            createdAt: "2026-07-13T00:00:00.000Z",
+            updatedAt: "2026-07-13T00:00:00.000Z",
+          },
+        ],
+        selectedAgentSessionId: "agent-session-1",
+        agentMessages: {
+          "agent-session-1": [
+            {
+              id: "assistant-1",
+              role: "assistant",
+              parts: [
+                {
+                  type: "data-delegation",
+                  id: "call-1",
+                  data: {
+                    delegationId: "call-1",
+                    connectionId: "conn-1",
+                    agentName: "Research Agent",
+                    state: "completed",
+                    progressStates: [
+                      "delegated",
+                      "unknown",
+                      "working",
+                      "completed",
+                    ],
+                    rawEvents: Array.from({ length: 55 }, (_, sequence) => ({
+                      sequence,
+                      authorization: "Bearer hidden",
+                      nested: {
+                        apiKey: "api-key-hidden",
+                        value: "visible",
+                      },
+                    })),
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    const loaded = loadClientState(localStorage);
+    const part = loaded.agentMessages?.["agent-session-1"]?.[0]?.parts[0];
+
+    expect(part).toMatchObject({
+      type: "data-delegation",
+      data: {
+        progressStates: ["delegated", "working", "completed"],
+        rawEvents: expect.any(Array),
+      },
+    });
+    if (part?.type === "data-delegation") {
+      expect(part.data.rawEvents).toHaveLength(50);
+      expect(JSON.stringify(part.data.rawEvents)).not.toMatch(
+        /Bearer hidden|api-key-hidden/,
+      );
+    }
+  });
+
   it("drops unsafe and malformed agent message data", () => {
     localStorage.setItem(
       "a2a-client-state",

@@ -1,4 +1,5 @@
 import { getDefaultConnection } from "./defaults";
+import { sanitizeRawA2AEvents } from "./a2a/raw-events";
 import type {
   AgentUIMessage,
   DelegationEvent,
@@ -168,6 +169,16 @@ function sanitizeDelegation(value: unknown): DelegationEvent | undefined {
   }
 
   const protocol = readString(record, "protocol");
+  const progressStates = Array.isArray(record.progressStates)
+    ? record.progressStates
+        .slice(0, 50)
+        .filter(
+          (item): item is DelegationState =>
+            typeof item === "string" &&
+            DELEGATION_STATES.has(item as DelegationState),
+        )
+    : [];
+  const rawEvents = sanitizeRawA2AEvents(record.rawEvents);
   return {
     delegationId: delegationId.slice(0, 200),
     connectionId: connectionId.slice(0, 200),
@@ -182,6 +193,8 @@ function sanitizeDelegation(value: unknown): DelegationEvent | undefined {
       ? protocol
       : undefined,
     errorCode: readString(record, "errorCode")?.slice(0, 100),
+    progressStates: progressStates.length ? progressStates : undefined,
+    rawEvents: rawEvents.length ? rawEvents : undefined,
   };
 }
 
