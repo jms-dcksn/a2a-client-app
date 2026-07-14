@@ -37,8 +37,17 @@ export interface DelegationEvent {
   rawEvents?: unknown[];
 }
 
+export interface RemoteAgentResponse {
+  delegationId: string;
+  connectionId: string;
+  agentName: string;
+  text: string;
+  state: "streaming" | "complete" | "failed";
+}
+
 export interface AgentDataParts extends Record<string, unknown> {
   delegation: DelegationEvent;
+  "remote-response": RemoteAgentResponse;
 }
 
 export type AgentUIMessage = UIMessage<unknown, AgentDataParts>;

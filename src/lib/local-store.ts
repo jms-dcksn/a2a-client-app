@@ -4,6 +4,7 @@ import type {
   AgentUIMessage,
   DelegationEvent,
   DelegationState,
+  RemoteAgentResponse,
 } from "./agent/types";
 import type {
   AgentSession,
@@ -203,6 +204,32 @@ function sanitizeDelegation(value: unknown): DelegationEvent | undefined {
   };
 }
 
+function sanitizeRemoteAgentResponse(value: unknown): RemoteAgentResponse | undefined {
+  const record = asRecord(value);
+  const delegationId = readString(record, "delegationId");
+  const connectionId = readString(record, "connectionId");
+  const agentName = readString(record, "agentName");
+  const text = readString(record, "text");
+  const state = readString(record, "state");
+  if (
+    !delegationId ||
+    !connectionId ||
+    !agentName ||
+    !text ||
+    (state !== "streaming" && state !== "complete" && state !== "failed")
+  ) {
+    return undefined;
+  }
+
+  return {
+    delegationId: delegationId.slice(0, 200),
+    connectionId: connectionId.slice(0, 200),
+    agentName: agentName.slice(0, 200),
+    text: text.slice(0, TEXT_LIMIT),
+    state,
+  };
+}
+
 function sanitizeAgentPart(value: unknown): AgentUIMessage["parts"][number] | undefined {
   const record = asRecord(value);
   const type = readString(record, "type");
@@ -220,6 +247,17 @@ function sanitizeAgentPart(value: unknown): AgentUIMessage["parts"][number] | un
     }
     return {
       type: "data-delegation",
+      id: readString(record, "id")?.slice(0, 200),
+      data,
+    };
+  }
+  if (type === "data-remote-response") {
+    const data = sanitizeRemoteAgentResponse(record.data);
+    if (!data) {
+      return undefined;
+    }
+    return {
+      type: "data-remote-response",
       id: readString(record, "id")?.slice(0, 200),
       data,
     };

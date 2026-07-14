@@ -81,6 +81,8 @@ describe("createRemoteAgentTools", () => {
         agentName: "Research Agent",
         state: "working",
         detail: "Searching",
+        responseText: "Hello",
+        responseSource: "status",
         protocol: "streaming",
         rawEvents: [{ sequence: 1 }],
       });
@@ -88,6 +90,8 @@ describe("createRemoteAgentTools", () => {
         connectionId: "one",
         agentName: "Research Agent",
         state: "completed",
+        responseText: "Hello world",
+        responseSource: "status",
         protocol: "streaming",
         rawEvents: [{ sequence: 1 }, { sequence: 2 }],
       });
@@ -128,7 +132,10 @@ describe("createRemoteAgentTools", () => {
         skillId: "research",
       }),
     });
-    expect(write).toHaveBeenNthCalledWith(2, {
+    const delegationWrites = write.mock.calls
+      .map(([part]) => part)
+      .filter((part) => part.type === "data-delegation");
+    expect(delegationWrites[1]).toEqual({
       type: "data-delegation",
       id: "call-1",
       data: expect.objectContaining({
@@ -136,7 +143,7 @@ describe("createRemoteAgentTools", () => {
         state: "working",
       }),
     });
-    expect(write).toHaveBeenLastCalledWith({
+    expect(delegationWrites.at(-1)).toEqual({
       type: "data-delegation",
       id: "call-1",
       data: expect.objectContaining({
@@ -145,6 +152,33 @@ describe("createRemoteAgentTools", () => {
         rawEvents: [{ sequence: 1 }, { sequence: 2 }],
       }),
     });
+    expect(write.mock.calls
+      .map(([part]) => part)
+      .filter((part) => part.type === "data-remote-response"))
+      .toEqual([
+        {
+          type: "data-remote-response",
+          id: "response-call-1",
+          data: {
+            delegationId: "call-1",
+            connectionId: "one",
+            agentName: "Research Agent",
+            text: "Hello",
+            state: "streaming",
+          },
+        },
+        {
+          type: "data-remote-response",
+          id: "response-call-1",
+          data: {
+            delegationId: "call-1",
+            connectionId: "one",
+            agentName: "Research Agent",
+            text: "Hello world",
+            state: "complete",
+          },
+        },
+      ]);
     expect(output).toEqual({
       ok: true,
       agentName: "Research Agent",
@@ -189,6 +223,8 @@ describe("createRemoteAgentTools", () => {
         connectionId: "one",
         agentName: "Research Agent",
         state: "working",
+        responseText: "Partial answer",
+        responseSource: "status",
         protocol: "streaming",
         rawEvents: [{ sequence: 1 }],
       });
@@ -228,5 +264,24 @@ describe("createRemoteAgentTools", () => {
         rawEvents: [{ sequence: 1 }],
       }),
     });
+    expect(write.mock.calls
+      .map(([part]) => part)
+      .filter((part) => part.type === "data-remote-response"))
+      .toEqual([
+        expect.objectContaining({
+          id: "response-call-failed",
+          data: expect.objectContaining({
+            text: "Partial answer",
+            state: "streaming",
+          }),
+        }),
+        expect.objectContaining({
+          id: "response-call-failed",
+          data: expect.objectContaining({
+            text: "Partial answer",
+            state: "failed",
+          }),
+        }),
+      ]);
   });
 });

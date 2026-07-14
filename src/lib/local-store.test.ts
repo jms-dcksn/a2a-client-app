@@ -53,6 +53,17 @@ describe("local-store", () => {
                 protocol: "streaming",
               },
             },
+            {
+              type: "data-remote-response",
+              id: "response-call-1",
+              data: {
+                delegationId: "call-1",
+                connectionId: "conn-1",
+                agentName: "Research Agent",
+                text: "## Remote answer",
+                state: "complete",
+              },
+            },
             { type: "text", text: "Synthesized answer" },
           ],
         },
@@ -67,6 +78,90 @@ describe("local-store", () => {
       agentSessions: state.agentSessions,
       agentMessages: state.agentMessages,
     });
+  });
+
+  it("bounds valid remote responses and drops malformed ones", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [],
+        sessions: [],
+        messages: [],
+        chatMode: "agent",
+        agentSessions: [
+          {
+            id: "agent-session-1",
+            title: "Agent chat",
+            createdAt: "2026-07-13T00:00:00.000Z",
+            updatedAt: "2026-07-13T00:00:00.000Z",
+          },
+        ],
+        selectedAgentSessionId: "agent-session-1",
+        agentMessages: {
+          "agent-session-1": [
+            {
+              id: "assistant-1",
+              role: "assistant",
+              parts: [
+                {
+                  type: "data-remote-response",
+                  id: `response-${"x".repeat(250)}`,
+                  data: {
+                    delegationId: "d".repeat(250),
+                    connectionId: "c".repeat(250),
+                    agentName: "a".repeat(250),
+                    text: "x".repeat(25_000),
+                    state: "streaming",
+                    authorization: "Bearer hidden",
+                  },
+                },
+                {
+                  type: "data-remote-response",
+                  id: "response-empty",
+                  data: {
+                    delegationId: "empty",
+                    connectionId: "conn-1",
+                    agentName: "Agent",
+                    text: "",
+                    state: "complete",
+                  },
+                },
+                {
+                  type: "data-remote-response",
+                  id: "response-invalid",
+                  data: {
+                    delegationId: "invalid",
+                    connectionId: "conn-1",
+                    agentName: "Agent",
+                    text: "drop me",
+                    state: "unknown",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    const loaded = loadClientState(localStorage);
+    const parts = loaded.agentMessages?.["agent-session-1"]?.[0]?.parts || [];
+    const serialized = JSON.stringify(parts);
+
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toMatchObject({
+      type: "data-remote-response",
+      id: expect.stringMatching(/^response-/),
+      data: {
+        delegationId: "d".repeat(200),
+        connectionId: "c".repeat(200),
+        agentName: "a".repeat(200),
+        text: "x".repeat(20_000),
+        state: "streaming",
+      },
+    });
+    expect(serialized).not.toContain("drop me");
+    expect(serialized).not.toContain("Bearer hidden");
   });
 
   it("bounds and filters persisted delegation histories", () => {
