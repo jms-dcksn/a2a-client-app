@@ -455,7 +455,7 @@ describe("useA2AClient", () => {
     });
   });
 
-  it("tests public discovery without persisting the connection", async () => {
+  it("passes a typed token to authenticated discovery without persisting the connection", async () => {
     mocks.loadClientState.mockReturnValue(EMPTY_STATE);
     mocks.fetchAgentCard.mockResolvedValueOnce(discovery);
 
@@ -468,9 +468,17 @@ describe("useA2AClient", () => {
       result.current.testConnection({
         name: "Temporary Agent",
         baseUrl: "https://temporary.example.com",
-        authMode: "none",
+        authMode: "bearer",
+        bearerToken: "typed-token",
+        sendBearerTokenOnDiscovery: true,
       }),
     ).resolves.toEqual(discovery.agentCard);
+    expect(mocks.fetchAgentCard).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bearerToken: "typed-token",
+        sendBearerTokenOnDiscovery: true,
+      }),
+    );
     expect(mocks.saveConnection).not.toHaveBeenCalled();
     expect(result.current.state.connections).toEqual([]);
   });

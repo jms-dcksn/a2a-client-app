@@ -63,7 +63,7 @@ export async function deleteConnection(connectionId: string): Promise<void> {
 }
 
 export async function fetchAgentCard(
-  connection: ConnectionMetadata,
+  connection: ConnectionInput,
 ): Promise<AgentCardDiscoveryResult> {
   return readJson<AgentCardDiscoveryResult>(
     await fetch("/api/agent-card", {

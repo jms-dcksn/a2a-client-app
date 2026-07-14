@@ -332,19 +332,7 @@ export function useA2AClient() {
   }
 
   async function testConnection(input: ConnectionInput): Promise<AgentCardSummary> {
-    const now = new Date().toISOString();
-    return (
-      await fetchAgentCard({
-        id: input.id || crypto.randomUUID(),
-        name: input.name.trim(),
-        baseUrl: input.baseUrl.trim(),
-        authMode: input.authMode,
-        hasToken: Boolean(input.bearerToken),
-        createdAt: now,
-        updatedAt: now,
-        discoveryStatus: "not_checked",
-      })
-    ).agentCard;
+    return (await fetchAgentCard(input)).agentCard;
   }
 
   return {

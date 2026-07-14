@@ -1,8 +1,82 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({
+  resolveConnectionBearerToken: vi.fn(),
+}));
+
+vi.mock("@/lib/server/connection-auth", () => ({
+  resolveConnectionBearerToken: mocks.resolveConnectionBearerToken,
+}));
+
 describe("POST /api/agent-card", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mocks.resolveConnectionBearerToken.mockReset();
+  });
+
+  it("sends the bearer token when authenticated discovery is enabled", async () => {
+    mocks.resolveConnectionBearerToken.mockResolvedValue("secret-token");
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({ name: "Private Agent", skills: [] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/agent-card", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Private Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: true,
+            sendBearerTokenOnDiscovery: true,
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer secret-token" },
+      }),
+    );
+  });
+
+  it("returns MISSING_TOKEN before authenticated discovery without a token", async () => {
+    mocks.resolveConnectionBearerToken.mockResolvedValue(undefined);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/agent-card", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-1",
+            name: "Private Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "bearer",
+            hasToken: false,
+            sendBearerTokenOnDiscovery: true,
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "MISSING_TOKEN",
+        message: "This agent requires a bearer token",
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns a normalized agent card from discovery", async () => {

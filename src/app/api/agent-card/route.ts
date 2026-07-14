@@ -7,20 +7,30 @@ import {
   normalizeBaseUrl,
   readJsonBody,
 } from "@/lib/server/http";
-import type { ConnectionMetadata } from "@/lib/types";
+import { resolveConnectionBearerToken } from "@/lib/server/connection-auth";
+import type { ConnectionInput } from "@/lib/types";
 
 export async function POST(request: Request): Promise<NextResponse> {
-  let body: { connection: ConnectionMetadata };
+  let body: { connection: ConnectionInput };
   try {
-    body = await readJsonBody<{ connection: ConnectionMetadata }>(request);
+    body = await readJsonBody<{ connection: ConnectionInput }>(request);
   } catch {
     return jsonError("INVALID_REQUEST", "Request body must be valid JSON", 400);
   }
 
   try {
     const baseUrl = normalizeBaseUrl(body.connection.baseUrl);
+    const token = body.connection.sendBearerTokenOnDiscovery
+      ? await resolveConnectionBearerToken(body.connection, baseUrl)
+      : undefined;
+    if (body.connection.sendBearerTokenOnDiscovery && !token) {
+      return jsonError("MISSING_TOKEN", "This agent requires a bearer token", 401);
+    }
     const response = await fetch(`${baseUrl}/.well-known/agent-card.json`, {
       method: "GET",
+      ...(token
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : {}),
       signal: AbortSignal.timeout(15000),
     });
 
