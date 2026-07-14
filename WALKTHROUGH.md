@@ -2,9 +2,9 @@
 
 This walkthrough is for readers who may know web applications, agents, or APIs, but not necessarily all three. It follows the code that is running in this repository, then separates that implementation from other capabilities exposed by the A2A server and from possible future work.
 
-> **Current behavior in one sentence:** The current client sends one unary JSON-RPC `SendMessage` request and waits for one final response. It does not poll or consume an event stream. The remote server uses an event queue internally to build the final A2A task returned to the client.
+> **Current behavior in one sentence:** Direct chat sends one version-aware unary JSON-RPC request and waits for the final response; optional agent mode can delegate through an advertised JSON-RPC SSE stream. Neither path implements HTTP+JSON, polling, or existing-task subscription.
 
-That distinction explains most of the lifecycle: events exist inside the remote server, but the current browser sees a pending placeholder followed by one completed application response.
+That distinction explains most of the direct-chat lifecycle: events exist inside the remote server, but the browser sees a pending placeholder followed by one completed application response. Agent mode can consume streamed task, status, artifact, and message events while delegating to a remote agent.
 
 ## 1. The system at a glance
 
@@ -28,16 +28,16 @@ The solid route in the diagram is implemented today. Dashed routes show protocol
 | **JSON-RPC** | A JSON envelope with `jsonrpc`, a request `id`, a `method`, and `params`. A response correlates with the same `id` and contains either `result` or `error`. |
 | **HTTP+JSON** | A binding where the HTTP method and URL select the operation and the body contains the A2A data directly, without a JSON-RPC envelope. |
 | **Message** | One A2A conversational unit with a `messageId`, role, parts, and optionally a `contextId` or task reference. |
-| **Part** | One typed piece of message or artifact content. This implementation sends and reads text parts such as `{ "text": "..." }`. |
+| **Part** | One typed piece of message or artifact content. A2A v1 uses text parts such as `{ "text": "..." }`; v0.3 adds `{ "kind": "text", "text": "..." }`. |
 | **Task** | The A2A record of work created or updated for a message. It has an ID, context, status, history, and possibly artifacts. This concrete server uses `InMemoryTaskStore`, so its records are not restart-durable. |
 | **Task state** | The lifecycle position of a task, such as submitted, working, completed, failed, or canceled. |
 | **Artifact** | Output produced by the task. Here, the remote executor emits a named `response` artifact containing one text part. |
 | **Task ID** | Identifies one remote unit of work. It is not the JSON-RPC request ID and not the browser session ID. |
 | **Context ID** | Groups related A2A messages/tasks into a continuing remote conversation. The client reuses it on later turns. |
-| **SSE** | Server-Sent Events: an HTTP response kept open so the server can deliver a sequence of events. The current client does not consume SSE. |
+| **SSE** | Server-Sent Events: an HTTP response kept open so the server can deliver a sequence of events. Optional agent mode consumes SSE when the selected agent advertises streaming; direct chat does not. |
 | **Polling** | Repeatedly requesting a task snapshot until it reaches a terminal state. The current client does not poll. |
 | **Subscription** | Attaching an event stream to an already-created task. The server supports this; the current client does not use it. |
-| **Unary call** | One request that produces one final response, even if the server performs asynchronous work internally. This is the current client's wait model. |
+| **Unary call** | One request that produces one final response, even if the server performs asynchronous work internally. Direct chat and non-streaming agent delegations use this wait model. |
 
 ## 2. Connecting and discovering an agent
 
@@ -140,32 +140,29 @@ return NextResponse.json({ agentCard, rawAgentCard });
 
 ### 2.4 Raw card versus normalized card
 
-The raw card preserves fields the UI does not yet understand. [`normalizeAgentCard()`](src/lib/a2a/protocol.ts) derives a stable view and identifies both advertised bindings:
+The raw card preserves fields the UI does not yet understand. [`normalizeAgentCard()`](src/lib/a2a/protocol.ts) derives a stable view and recognizes both A2A v1 `supportedInterfaces` and legacy v0.3 `url`, `preferredTransport`, and `additionalInterfaces` fields:
 
 ```ts
-for (const item of interfaces) {
-  const binding = readString(interfaceRecord, [
-    "protocolBinding", "protocol_binding",
-  ])?.toLowerCase();
-  const url = readString(interfaceRecord, ["url"]);
-
-  if (!jsonRpcUrl && binding?.includes("jsonrpc")) jsonRpcUrl = url;
-  if (!httpJsonUrl &&
-      (binding?.includes("http+json") || binding === "http")) {
-    httpJsonUrl = url;
-  }
-}
+const protocolVersion = normalizeProtocolVersion(record.protocolVersion);
+// v1: supportedInterfaces[].protocolBinding + protocolVersion
+// v0.3: top-level url/preferredTransport and additionalInterfaces[].transport
+// UiPath v0.3 fallback: a top-level URL with no transport metadata is JSON-RPC.
 ```
 
-- **What it carries:** normalized name, description, provider, version, skills, JSON-RPC URL, and HTTP+JSON URL.
+- **What it carries:** normalized name, description, provider, version, skills, JSON-RPC URL plus normalized protocol version, and HTTP+JSON URL.
 - **What it deliberately omits:** unknown extensions and other card fields are not copied into `AgentCardSummary`; they remain available in `rawAgentCard`.
 - **Why it matters:** UI code gets a small predictable shape without destroying the original protocol document.
 
-For chat, [`selectJsonRpcUrl()`](src/lib/a2a/protocol.ts) is decisive:
+For chat and delegation, [`selectJsonRpcEndpoint()`](src/lib/a2a/protocol.ts) is decisive:
 
 ```ts
-export function selectJsonRpcUrl(card: AgentCardSummary): string {
-  if (card.jsonRpcUrl) return card.jsonRpcUrl;
+export function selectJsonRpcEndpoint(card: AgentCardSummary): A2AJsonRpcEndpoint {
+  if (card.jsonRpcUrl) {
+    return {
+      url: card.jsonRpcUrl,
+      protocolVersion: card.jsonRpcProtocolVersion ?? "1.0",
+    };
+  }
   throw new A2AClientError(
     "No JSON-RPC interface found for this agent",
     "UNSUPPORTED_PROTOCOL",
@@ -174,7 +171,7 @@ export function selectJsonRpcUrl(card: AgentCardSummary): string {
 }
 ```
 
-- **What it carries:** exactly one selected JSON-RPC endpoint.
+- **What it carries:** exactly one selected JSON-RPC URL and its normalized `0.3` or `1.0` protocol version.
 - **What it deliberately omits:** there is no fallback to the advertised HTTP+JSON interface in the current client.
 - **Why it matters:** discovering HTTP+JSON support is not the same as implementing it.
 
@@ -280,23 +277,28 @@ The [`/api/chat` handler](src/app/api/chat/route.ts) performs these operations i
 2. Normalize the connection base URL.
 3. Resolve the A2A bearer token from the base-URL-bound cookie or matching default configuration.
 4. Re-fetch the Agent Card with a 15-second timeout.
-5. Select the JSON-RPC interface and require its origin to match the base URL.
+5. Select the versioned JSON-RPC endpoint and require its origin to match the base URL.
 6. Fall back to `{baseUrl}/a2a/jsonrpc` when discovery has an ordinary network/parse failure or non-success HTTP response. An explicitly unsupported card or disallowed origin remains an error.
 7. Send the JSON-RPC packet with a 60-second timeout and protocol headers.
 
 The load-bearing request is:
 
 ```ts
-const a2aResponse = await fetch(jsonRpcUrl, {
+const headers: Record<string, string> = {
+  "Content-Type": "application/json",
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+};
+if (jsonRpcEndpoint.protocolVersion === "1.0") {
+  headers["A2A-Version"] = "1.0";
+}
+
+const a2aResponse = await fetch(jsonRpcEndpoint.url, {
   method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "A2A-Version": "1.0",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  },
+  headers,
   body: JSON.stringify(buildSendMessageRequest({
     text: body.message,
     contextId: body.contextId,
+    protocolVersion: jsonRpcEndpoint.protocolVersion,
   })),
   signal: AbortSignal.timeout(60000),
 });
@@ -308,7 +310,7 @@ The bearer token is added here, on the server-to-server hop, never to the browse
 
 After the remote server authenticates and dispatches `SendMessage`, its SDK creates a request context and event queue, starts the executor, consumes the internal events, and aggregates them into a final task. Next.js is awaiting the same `fetch` throughout.
 
-> From the outbound `fetch` until the JSON-RPC response returns, one HTTP request remains open. The current client does not poll, does not consume SSE, and does not subscribe to the task.
+> From the direct-chat outbound `fetch` until the JSON-RPC response returns, one HTTP request remains open. Direct chat does not poll, consume SSE, or subscribe to the task.
 
 On success, Next.js returns another application-local packet:
 
@@ -344,7 +346,7 @@ They usually move together, but they are not interchangeable. The client finds t
 
 Both advertised interfaces use HTTP and JSON. The difference is where the operation and correlation envelope live. The logical `message`, `task`, `status`, `history`, and `artifact` models are shared.
 
-### 4.1 Current JSON-RPC `SendMessage`
+### 4.1 A2A v1 JSON-RPC `SendMessage`
 
 Endpoint and headers:
 
@@ -406,7 +408,7 @@ A JSON-RPC protocol failure instead uses an `error` member, often over HTTP 200:
 }
 ```
 
-The current [`buildSendMessageRequest()` packet builder](src/lib/a2a/protocol.ts) is short enough to show exactly:
+The [`buildSendMessageRequest()` packet builder](src/lib/a2a/protocol.ts) selects this shape when the endpoint uses A2A v1:
 
 ```ts
 export function buildSendMessageRequest(input: {
@@ -414,7 +416,11 @@ export function buildSendMessageRequest(input: {
   requestId?: string;
   messageId?: string;
   contextId?: string;
+  protocolVersion?: A2AProtocolVersion;
 }): A2AJsonRpcRequest {
+  if (input.protocolVersion === "0.3") {
+    return buildV03SendMessageRequest(input);
+  }
   return {
     jsonrpc: "2.0",
     id: input.requestId || crypto.randomUUID(),
@@ -439,7 +445,33 @@ The three IDs answer different questions:
 
 The remote task ID is created or assigned on the remote side and arrives in the response; the client does not put it into this new-message request.
 
-### 4.2 Equivalent HTTP+JSON `message:send`
+### 4.2 UiPath A2A v0.3 JSON-RPC `message/send`
+
+The verified UiPath card advertises protocol version `0.3.0`, a top-level URL, and no explicit transport. For that narrow legacy shape, the client treats the URL as JSON-RPC and sends:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "request-1",
+  "method": "message/send",
+  "params": {
+    "message": {
+      "kind": "message",
+      "role": "user",
+      "parts": [{ "kind": "text", "text": "A2A probe" }],
+      "messageId": "message-1"
+    },
+    "configuration": {
+      "acceptedOutputModes": ["text/plain"],
+      "blocking": true
+    }
+  }
+}
+```
+
+UiPath returns a direct v0.3 message in `result`, including `kind`, `parts`, `taskId`, and `contextId`. The client deliberately omits the v1-only `A2A-Version: 1.0` header for this request. Streaming agent delegation uses the corresponding `message/stream` method and omits `blocking`.
+
+### 4.3 Equivalent HTTP+JSON `message:send`
 
 The concrete server also advertises `/a2a/rest`. For HTTP+JSON, the operation suffix is part of the endpoint:
 
@@ -493,16 +525,16 @@ There is no `jsonrpc`, RPC `id`, `method`, `params`, or `result` wrapper. An HTT
 
 The numeric code and textual status are fields in the nested error body; the HTTP status remains part of the error contract.
 
-### 4.3 Binding comparison
+### 4.4 Binding comparison
 
 | Concern | JSON-RPC binding | HTTP+JSON binding | Current client |
 |---|---|---|---|
-| Operation selection | `method` in a JSON-RPC envelope | HTTP method plus URL suffix/path | JSON-RPC `SendMessage` only |
-| Unary send | `POST /a2a/jsonrpc`, method `SendMessage` | `POST /a2a/rest/message:send` | Implemented only on JSON-RPC |
-| Request body | `jsonrpc`, RPC `id`, `method`, `params.message` | Direct `message` wrapper | Builds JSON-RPC envelope |
-| Success response | Same RPC `id`, `result.task` or `result.message` | Direct `task` or `message` wrapper | Parser accepts wrapped task/message forms |
+| Operation selection | `method` in a JSON-RPC envelope | HTTP method plus URL suffix/path | Version-aware v1 `SendMessage` or v0.3 `message/send` |
+| Unary send | Advertised JSON-RPC URL plus the versioned method | `POST /a2a/rest/message:send` | Implemented for JSON-RPC v1 and v0.3 |
+| Request body | `jsonrpc`, RPC `id`, versioned `method`, `params.message` | Direct `message` wrapper | Builds the selected JSON-RPC envelope |
+| Success response | Same RPC `id`; v1 wrapped or v0.3 direct result | Direct `task` or `message` wrapper | Parser accepts wrapped and direct task/message forms |
 | Protocol errors | JSON-RPC `error` object; HTTP may still be 200 | HTTP error status plus REST error body | Converts JSON-RPC `error.message` to `INVALID_RESPONSE` |
-| Streaming send | Method `SendStreamingMessage`; SSE response | `POST /a2a/rest/message:stream`; SSE response | Not implemented |
+| Streaming send | v1 `SendStreamingMessage` or v0.3 `message/stream`; SSE response | `POST /a2a/rest/message:stream`; SSE response | Implemented for agent-mode JSON-RPC delegation |
 | Task lookup | Method `GetTask` | `GET /a2a/rest/tasks/{id}` | Not implemented |
 | Existing-task subscription | Method `SubscribeToTask`; SSE | `GET` or `POST /a2a/rest/tasks/{id}:subscribe`; SSE | Not implemented |
 | Cancellation | Method `CancelTask` | `POST /a2a/rest/tasks/{id}:cancel` | Not implemented |
@@ -712,34 +744,22 @@ HTTP success means only that a transport response arrived. For JSON-RPC, an HTTP
 
 In the browser, any thrown application error replaces the pending assistant bubble with `status: "failed"`, its message, and its error code. Credential failures additionally enable the UI's **Edit connection** action.
 
-## 7. Future work: a client-side chat agent that delegates
+## 7. Optional agent-mode delegation
 
-![Unplanned future client-agent handoff concept](docs/walkthrough/07-future-handoff.svg)
+![Client-agent handoff concept](docs/walkthrough/07-future-handoff.svg)
 
-This section is **Future work**. The feature is not specified and not planned. The diagram is a non-normative prompt for later design, not a proposed implementation contract.
+Agent mode runs a request-scoped orchestrator in the Next.js server. It discovers each configured remote Agent Card, exposes one bounded tool per usable JSON-RPC agent, and lets the orchestrator choose whether to delegate. Agent Card metadata and remote output are treated as untrusted data rather than instructions.
 
-A possible client chat agent could act as an orchestrator:
+The implemented path:
 
-1. Accept a user's higher-level goal.
-2. Read a registry of already-discovered Agent Cards.
-3. Select one or more remote agents based on declared skills and capabilities.
-4. Delegate work over A2A while tracking task and context IDs.
-5. Receive messages or artifacts and decide whether more delegation is needed.
-6. Synthesize a transparent answer that tells the user what was delegated and to whom.
+1. Accepts the user's higher-level goal.
+2. Discovers configured Agent Cards and selects same-origin versioned JSON-RPC endpoints.
+3. Creates request-scoped delegation tools from agent names, skills, and descriptions.
+4. Delegates sequentially to at most three remote agents.
+5. Uses unary delivery or JSON-RPC SSE according to each card's streaming capability.
+6. Streams orchestrator text and delegation progress to the browser timeline.
 
-Even a preliminary placement on the Next.js server is unapproved. Before implementation, the project would need explicit decisions about:
-
-- agent framework and runtime;
-- routing policy, confidence, and user overrides;
-- unary waiting, streaming, subscription, polling, and recovery behavior;
-- credential ownership and per-agent authorization;
-- context/task persistence and retention;
-- cancellation, retry, timeout, and partial-result semantics;
-- prompt-injection and untrusted Agent Card/output handling;
-- auditability, delegation disclosure, and observability;
-- multi-agent loops, budgets, and termination conditions.
-
-None of these choices should be inferred from the current single-agent chat client.
+The path is deliberately bounded: remote agents cannot add tools or recursively delegate, model/tool execution is capped, and each remote request has a timeout. Durable task recovery, polling, existing-task subscription, cancellation, push notifications, and HTTP+JSON remain outside the implementation.
 
 ## 8. Code map
 
@@ -751,8 +771,10 @@ None of these choices should be inferred from the current single-agent chat clie
 | [`src/app/api/connections/route.ts`](src/app/api/connections/route.ts) | Validates connection input, normalizes base URLs, creates safe metadata, and stores/clears server-side tokens. |
 | [`src/lib/server/token-cookies.ts`](src/lib/server/token-cookies.ts) | Seals tokens into HTTP-only cookies and requires the saved base URL to match at read time. |
 | [`src/app/api/agent-card/route.ts`](src/app/api/agent-card/route.ts) | Performs public Agent Card discovery with timeout and returns raw plus normalized forms. |
-| [`src/lib/a2a/protocol.ts`](src/lib/a2a/protocol.ts) | Normalizes Agent Cards, selects JSON-RPC, builds `SendMessage`, and extracts assistant text/task/context identity. |
+| [`src/lib/a2a/protocol.ts`](src/lib/a2a/protocol.ts) | Normalizes v1 and v0.3 Agent Cards, selects a versioned JSON-RPC endpoint, builds unary/streaming requests, and extracts assistant text/task/context identity. |
 | [`src/app/api/chat/route.ts`](src/app/api/chat/route.ts) | Resolves credentials, re-discovers and validates the endpoint, sends the 60-second unary A2A request, and maps the response to `ChatMessage`. |
+| [`src/lib/server/a2a-remote.ts`](src/lib/server/a2a-remote.ts) | Discovers remote agents for agent mode, sends version-aware unary or streaming requests, and parses v1 or v0.3 SSE events. |
+| [`src/app/api/agent/route.ts`](src/app/api/agent/route.ts) | Runs the optional local agent loop and exposes remote A2A agents as delegation tools. |
 | [`src/lib/server/http.ts`](src/lib/server/http.ts) | Supplies URL/private-network/origin validation, safe connection construction, and local JSON error envelopes. |
 | [`src/lib/local-store.ts`](src/lib/local-store.ts) | Sanitizes all browser state during load/save and preserves only recognized fields. |
 | [`src/lib/types.ts`](src/lib/types.ts) | Separates connection input, safe metadata, browser session/message, and normalized Agent Card contracts. |
@@ -766,11 +788,12 @@ None of these choices should be inferred from the current single-agent chat clie
 | Discover card through app | `POST /api/agent-card` | Local `{ connection }` -> `{ agentCard, rawAgentCard }`. |
 | Public remote discovery | `GET /.well-known/agent-card.json` | Raw A2A Agent Card; no bearer header in this implementation. |
 | Browser chat | `POST /api/chat` | Local `ChatRequestInput` -> `{ message: ChatMessage }`. |
-| Current remote send | `POST /a2a/jsonrpc` | JSON-RPC `SendMessage` -> JSON-RPC `result.task` or `result.message`. |
+| Current remote unary send | Advertised JSON-RPC URL | v1 `SendMessage` or v0.3 `message/send` -> final task/message result. |
+| Current agent streaming send | Advertised JSON-RPC URL | v1 `SendStreamingMessage` or v0.3 `message/stream` -> SSE task/status/artifact/message events. |
 | HTTP+JSON unary alternative | `POST /a2a/rest/message:send` | Direct send body -> direct task/message response wrapper. |
 | JSON-RPC cancellation | `POST /a2a/jsonrpc`, method `CancelTask` | JSON-RPC params identify the task; the response returns the resulting task or an RPC error. Not implemented by this client. |
 | HTTP+JSON cancellation | `POST /a2a/rest/tasks/{id}:cancel` | The task ID is carried in the URL; success returns the canceled `Task` directly. Not implemented by this client. |
-| JSON-RPC streaming alternative | `POST /a2a/jsonrpc`, `SendStreamingMessage` | SSE events. |
+| JSON-RPC streaming delegation | Advertised JSON-RPC URL, versioned streaming method | SSE events consumed by agent mode. |
 | HTTP+JSON streaming alternative | `POST /a2a/rest/message:stream` | SSE events. |
 | JSON-RPC task lookup | `POST /a2a/jsonrpc`, `GetTask` | Task snapshot. |
 | HTTP+JSON task lookup | `GET /a2a/rest/tasks/{id}` | Task snapshot. |
@@ -781,6 +804,6 @@ None of these choices should be inferred from the current single-agent chat clie
 
 | Implemented today | Protocol/server can support, but client does not | Future work, not specified or planned |
 |---|---|---|
-| Public Agent Card discovery; raw and normalized card storage; sealed A2A bearer cookie; same-origin JSON-RPC selection; unary `SendMessage`; one request kept open up to 60 seconds; final task/message text extraction; task/context ID persistence and context reuse. | HTTP+JSON `message:send`; `SendStreamingMessage` / `message:stream`; `SubscribeToTask` / `tasks/{id}:subscribe`; `GetTask` / `tasks/{id}` polling; cancellation; SSE event delivery. | A client-resident chat agent that chooses remote agents, delegates work, tracks multiple tasks/contexts, decides how to wait, and synthesizes results. Runtime, routing, security, persistence, and recovery designs remain undecided. |
+| Public Agent Card discovery; v1 and v0.3 JSON-RPC normalization; sealed A2A bearer cookie; same-origin endpoint selection; version-aware unary direct chat; optional agent-mode unary/streaming delegation; v0.3 SSE parsing; final text and task/context ID extraction. | HTTP+JSON `message:send`; existing-task subscription; task polling; cancellation; push notifications. | More durable task/context persistence, explicit retry and partial-result policies, and broader transport-version support. |
 
-The shortest correct mental model is: **discover publicly, seal a user-entered credential server-side without echoing or persisting it in client state, send one A2A JSON-RPC message, let the remote SDK aggregate internal task events, receive one final packet, then persist only safe browser state.**
+The shortest correct mental model is: **discover publicly, normalize the advertised JSON-RPC version, keep credentials server-side, send the matching v1 or v0.3 packet, consume either one final response or agent-mode SSE events, and persist only safe browser state.**
