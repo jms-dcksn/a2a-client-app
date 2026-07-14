@@ -17,14 +17,13 @@ import type {
   RemoteAgentResult,
 } from "@/lib/agent/types";
 import type { ConnectionMetadata } from "@/lib/types";
-import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
-import { getOrchestratorConfig, getServerConfig } from "./env";
+import { resolveConnectionBearerToken } from "./connection-auth";
+import { getOrchestratorConfig } from "./env";
 import {
   isTimeoutError,
   normalizeBaseUrl,
   resolveAllowedJsonRpcUrl,
 } from "./http";
-import { readConnectionToken } from "./token-cookies";
 
 type EventHandler = (event: Omit<DelegationEvent, "delegationId">) => void | Promise<void>;
 
@@ -82,31 +81,19 @@ function combineSignal(signal: AbortSignal | undefined, timeoutMs: number): Abor
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-async function resolveBearerToken(
-  connection: ConnectionMetadata,
-  normalizedBaseUrl: string,
-): Promise<string | undefined> {
-  if (connection.authMode !== "bearer") {
-    return undefined;
-  }
-
-  const config = getServerConfig();
-  if (
-    connection.id === DEFAULT_CONNECTION_ID &&
-    config.defaultAgent.bearerToken &&
-    normalizeBaseUrl(config.defaultAgent.baseUrl) === normalizedBaseUrl
-  ) {
-    return config.defaultAgent.bearerToken;
-  }
-
-  return readConnectionToken(connection.id, normalizedBaseUrl);
-}
-
 export async function discoverRemoteAgent(
   connection: ConnectionMetadata,
   signal?: AbortSignal,
 ): Promise<DiscoveredRemoteAgent> {
   const baseUrl = normalizeBaseUrl(connection.baseUrl);
+  const bearerToken = await resolveConnectionBearerToken(connection, baseUrl);
+  if (connection.authMode === "bearer" && !bearerToken) {
+    throw new A2AClientError(
+      "This agent requires a bearer token",
+      "MISSING_TOKEN",
+      401,
+    );
+  }
   const requestSignal = combineSignal(
     signal,
     getOrchestratorConfig().remoteTimeoutMs,
@@ -116,6 +103,9 @@ export async function discoverRemoteAgent(
   try {
     response = await fetch(`${baseUrl}/.well-known/agent-card.json`, {
       method: "GET",
+      ...(connection.sendBearerTokenOnDiscovery && bearerToken
+        ? { headers: { Authorization: `Bearer ${bearerToken}` } }
+        : {}),
       signal: requestSignal,
     });
   } catch (error) {
@@ -145,15 +135,6 @@ export async function discoverRemoteAgent(
 
   const card = normalizeAgentCard(rawCard);
   const jsonRpcUrl = resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card), baseUrl);
-  const bearerToken = await resolveBearerToken(connection, baseUrl);
-  if (connection.authMode === "bearer" && !bearerToken) {
-    throw new A2AClientError(
-      "This agent requires a bearer token",
-      "MISSING_TOKEN",
-      401,
-    );
-  }
-
   return { connection: { ...connection, baseUrl }, card, jsonRpcUrl, bearerToken };
 }
 

@@ -6,7 +6,7 @@ import {
   normalizeAgentCard,
   selectJsonRpcUrl,
 } from "@/lib/a2a/protocol";
-import { DEFAULT_CONNECTION_ID } from "@/lib/defaults";
+import { resolveConnectionBearerToken } from "@/lib/server/connection-auth";
 import {
   isInvalidRequestError,
   isTimeoutError,
@@ -15,14 +15,18 @@ import {
   readJsonBody,
   resolveAllowedJsonRpcUrl,
 } from "@/lib/server/http";
-import { getServerConfig } from "@/lib/server/env";
-import { readConnectionToken } from "@/lib/server/token-cookies";
 import type { ChatRequestInput } from "@/lib/types";
 
-async function discoverJsonRpcUrl(baseUrl: string): Promise<string> {
+async function discoverJsonRpcUrl(
+  baseUrl: string,
+  bearerToken?: string,
+): Promise<string> {
   try {
     const response = await fetch(`${baseUrl}/.well-known/agent-card.json`, {
       method: "GET",
+      ...(bearerToken
+        ? { headers: { Authorization: `Bearer ${bearerToken}` } }
+        : {}),
       signal: AbortSignal.timeout(15000),
     });
 
@@ -43,24 +47,6 @@ async function discoverJsonRpcUrl(baseUrl: string): Promise<string> {
   }
 }
 
-async function resolveBearerToken(
-  connectionId: string,
-  normalizedBaseUrl: string,
-): Promise<string | undefined> {
-  const config = getServerConfig();
-  if (connectionId === DEFAULT_CONNECTION_ID && config.defaultAgent.bearerToken) {
-    try {
-      if (normalizeBaseUrl(config.defaultAgent.baseUrl) === normalizedBaseUrl) {
-        return config.defaultAgent.bearerToken;
-      }
-    } catch {
-      return undefined;
-    }
-  }
-
-  return readConnectionToken(connectionId, normalizedBaseUrl);
-}
-
 export async function POST(request: Request): Promise<NextResponse> {
   let body: ChatRequestInput;
   try {
@@ -77,13 +63,20 @@ export async function POST(request: Request): Promise<NextResponse> {
     const baseUrl = normalizeBaseUrl(body.connection.baseUrl);
     const token =
       body.connection.authMode === "bearer"
-        ? await resolveBearerToken(body.connection.id, baseUrl)
+        ? await resolveConnectionBearerToken(body.connection, baseUrl)
         : undefined;
-    if (body.connection.authMode === "bearer" && !token) {
+    if (
+      (body.connection.authMode === "bearer" ||
+        body.connection.sendBearerTokenOnDiscovery) &&
+      !token
+    ) {
       return jsonError("MISSING_TOKEN", "This agent requires a bearer token", 401);
     }
 
-    const jsonRpcUrl = await discoverJsonRpcUrl(baseUrl);
+    const jsonRpcUrl = await discoverJsonRpcUrl(
+      baseUrl,
+      body.connection.sendBearerTokenOnDiscovery ? token : undefined,
+    );
     const a2aResponse = await fetch(jsonRpcUrl, {
       method: "POST",
       headers: {

@@ -71,6 +71,7 @@ describe("POST /api/chat", () => {
             baseUrl: "https://agent.example.com/",
             authMode: "bearer",
             hasToken: true,
+            sendBearerTokenOnDiscovery: true,
             createdAt: "2026-07-09T00:00:00.000Z",
             updatedAt: "2026-07-09T00:00:00.000Z",
           },
@@ -84,6 +85,13 @@ describe("POST /api/chat", () => {
     expect(mocks.readConnectionToken).toHaveBeenCalledWith(
       "conn-1",
       "https://agent.example.com",
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer secret-token" },
+      }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
@@ -133,6 +141,7 @@ describe("POST /api/chat", () => {
             baseUrl: "https://agent.example.com",
             authMode: "bearer",
             hasToken: false,
+            sendBearerTokenOnDiscovery: true,
             createdAt: "2026-07-09T00:00:00.000Z",
             updatedAt: "2026-07-09T00:00:00.000Z",
           },

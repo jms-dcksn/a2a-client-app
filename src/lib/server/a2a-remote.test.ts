@@ -24,6 +24,7 @@ function connection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMeta
     baseUrl: "https://agent.example.com",
     authMode: "bearer",
     hasToken: true,
+    sendBearerTokenOnDiscovery: false,
     createdAt: "2026-07-13T00:00:00.000Z",
     updatedAt: "2026-07-13T00:00:00.000Z",
     ...overrides,
@@ -69,7 +70,9 @@ describe("A2A remote transport", () => {
       ),
     );
 
-    const agent = await discoverRemoteAgent(connection());
+    const agent = await discoverRemoteAgent(
+      connection({ sendBearerTokenOnDiscovery: true }),
+    );
 
     expect(agent.card.name).toBe("Fresh Agent");
     expect(agent.card.capabilities?.streaming).toBe(true);
@@ -79,6 +82,28 @@ describe("A2A remote transport", () => {
       "conn-1",
       "https://agent.example.com",
     );
+    expect(fetch).toHaveBeenCalledWith(
+      "https://agent.example.com/.well-known/agent-card.json",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer remote-secret" },
+      }),
+    );
+  });
+
+  it("rejects authenticated discovery before fetching when no token is available", async () => {
+    mocks.readConnectionToken.mockResolvedValue(undefined);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      discoverRemoteAgent(
+        connection({
+          hasToken: false,
+          sendBearerTokenOnDiscovery: true,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "MISSING_TOKEN" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects a discovered JSON-RPC interface on another origin", async () => {
