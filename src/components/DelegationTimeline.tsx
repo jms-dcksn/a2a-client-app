@@ -8,7 +8,7 @@ const STATE_LABELS: Record<DelegationState, string> = {
   waiting: "Waiting",
   submitted: "Submitted",
   working: "Working",
-  artifact: "Artifact received",
+  artifact: "Artifact",
   completed: "Completed",
   failed: "Failed",
   canceled: "Canceled",
@@ -16,31 +16,94 @@ const STATE_LABELS: Record<DelegationState, string> = {
   interrupted: "Interrupted",
 };
 
-function lifecycle(event: DelegationEvent): string[] {
+type PhaseStatus = "complete" | "current" | "upcoming";
+
+interface Phase {
+  state: DelegationState;
+  label: string;
+  status: PhaseStatus;
+}
+
+const STREAMING_PHASES: DelegationState[] = [
+  "delegated",
+  "submitted",
+  "working",
+  "artifact",
+  "completed",
+];
+const UNARY_PHASES: DelegationState[] = [
+  "delegated",
+  "waiting",
+  "completed",
+];
+const TERMINAL_STATES = new Set<DelegationState>([
+  "completed",
+  "failed",
+  "canceled",
+  "rejected",
+  "interrupted",
+]);
+const FAILURE_STATES = new Set<DelegationState>([
+  "discovery_failed",
+  "failed",
+  "canceled",
+  "rejected",
+  "interrupted",
+]);
+
+function progressPhases(event: DelegationEvent): {
+  phases: Phase[];
+  current: Phase;
+  value: number;
+} {
   if (event.state === "discovery_failed") {
-    return [STATE_LABELS.discovery_failed];
+    const current: Phase = {
+      state: event.state,
+      label: STATE_LABELS[event.state],
+      status: "current",
+    };
+    return { phases: [current], current, value: 1 };
   }
-  const stages = [STATE_LABELS.delegated];
-  const terminal = ["completed", "failed", "canceled", "rejected", "interrupted"]
-    .includes(event.state);
-  if (event.protocol === "unary") {
-    if (event.state !== "delegated") {
-      stages.push(STATE_LABELS.waiting);
+
+  const base = event.protocol === "unary" ? UNARY_PHASES : STREAMING_PHASES;
+  const terminal = TERMINAL_STATES.has(event.state);
+  const terminalState = terminal ? event.state : "completed";
+  const phaseStates = [...base.slice(0, -1), terminalState];
+  const observed = event.progressStates?.length
+    ? event.progressStates
+    : [event.state];
+  let furthestNonTerminalIndex = -1;
+
+  for (const state of observed) {
+    const index = base.indexOf(state);
+    if (index >= 0 && index < base.length - 1) {
+      furthestNonTerminalIndex = Math.max(furthestNonTerminalIndex, index);
     }
-  } else if (
-    event.state !== "delegated" &&
-    event.state !== "submitted"
-  ) {
-    stages.push(STATE_LABELS.working);
-  } else if (event.state === "submitted") {
-    stages.push(STATE_LABELS.submitted);
   }
-  if (event.state === "artifact") {
-    stages.push(STATE_LABELS.artifact);
-  } else if (terminal) {
-    stages.push(STATE_LABELS[event.state]);
+
+  if (event.state === "completed") {
+    furthestNonTerminalIndex = base.length - 2;
   }
-  return stages;
+  const currentNonTerminalIndex = terminal ? -1 : base.indexOf(event.state);
+  const phases = phaseStates.map((state, index): Phase => {
+    let status: PhaseStatus = "upcoming";
+    if (index === phaseStates.length - 1 && terminal) {
+      status = "current";
+    } else if (index === currentNonTerminalIndex) {
+      status = "current";
+    } else if (index <= furthestNonTerminalIndex) {
+      status = "complete";
+    }
+    return { state, label: STATE_LABELS[state], status };
+  });
+  const current = phases.find((phase) => phase.status === "current") || phases[0];
+  const value = event.state === "completed"
+    ? phases.length
+    : terminal
+      ? furthestNonTerminalIndex + 1
+      : currentNonTerminalIndex + 1;
+
+  return { phases, current, value };
 }
 
 export function DelegationTimeline({
@@ -50,9 +113,9 @@ export function DelegationTimeline({
   event: DelegationEvent;
   onEditConnection: (connectionId: string) => void;
 }) {
-  const failed = ["failed", "rejected", "interrupted", "discovery_failed"]
-    .includes(event.state);
+  const failed = FAILURE_STATES.has(event.state);
   const canEdit = event.errorCode === "MISSING_TOKEN" || event.errorCode === "UNAUTHORIZED";
+  const progress = progressPhases(event);
 
   return (
     <section
@@ -67,15 +130,49 @@ export function DelegationTimeline({
           {event.protocol === "streaming" ? "A2A stream" : event.protocol === "unary" ? "A2A unary" : "A2A"}
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-700">
-        {lifecycle(event).map((stage, index) => (
-          <span className="inline-flex items-center gap-1" key={`${stage}-${index}`}>
-            {index > 0 ? <span aria-hidden="true">→</span> : null}
-            <span className="rounded-full border border-current/20 bg-white/70 px-2 py-0.5">
-              {stage}
+      <div
+        aria-label={`${event.agentName} delegation progress: ${progress.current.label}`}
+        aria-valuemax={progress.phases.length}
+        aria-valuemin={0}
+        aria-valuenow={progress.value}
+        className="mt-3"
+        role="progressbar"
+      >
+        <div className="flex gap-1" aria-hidden="true">
+          {progress.phases.map((phase, index) => (
+            <span
+              className={`h-2 flex-1 rounded-full transition-colors ${
+                phase.status === "upcoming"
+                  ? "bg-slate-200"
+                  : FAILURE_STATES.has(phase.state)
+                    ? "bg-rose-600"
+                    : phase.status === "current"
+                      ? "bg-violet-600 ring-2 ring-violet-200"
+                      : "bg-violet-500"
+              }`}
+              key={`${phase.state}-${index}`}
+            />
+          ))}
+        </div>
+        <div
+          className="mt-1 grid gap-1 text-[10px] leading-4 text-slate-600"
+          style={{
+            gridTemplateColumns: `repeat(${progress.phases.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {progress.phases.map((phase, index) => (
+            <span
+              className={`truncate text-center ${
+                phase.status === "current" ? "font-semibold text-slate-900" : ""
+              }`}
+              data-status={phase.status}
+              key={`${phase.state}-${index}`}
+              title={phase.label}
+            >
+              {phase.label}
             </span>
-          </span>
-        ))}
+          ))}
+        </div>
       </div>
       {event.detail ? <p className="mt-2 text-xs text-slate-700">{event.detail}</p> : null}
       {canEdit ? (
@@ -101,6 +198,21 @@ export function DelegationTimeline({
           ) : null}
           {event.errorCode ? <div>Error code: {event.errorCode}</div> : null}
         </dl>
+        {event.rawEvents?.length ? (
+          <details className="mt-3 border-t border-slate-200 pt-2">
+            <summary className="cursor-pointer font-medium">Raw A2A events</summary>
+            <div className="mt-2 space-y-2">
+              {event.rawEvents.map((payload, index) => (
+                <div key={index}>
+                  <div className="font-medium">Event {index + 1}</div>
+                  <pre className="mt-1 max-w-full overflow-x-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-100">
+                    {JSON.stringify(payload, null, 2)}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
       </details>
     </section>
   );

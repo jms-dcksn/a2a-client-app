@@ -121,7 +121,9 @@ describe("AgentChatPane", () => {
     renderPane();
 
     expect(screen.getByText("Research Agent")).toBeInTheDocument();
-    expect(screen.getByText("Working")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", {
+      name: /Research Agent delegation progress: Working/i,
+    })).toBeInTheDocument();
     expect(screen.getByText("I am reviewing the results.")).toBeInTheDocument();
   });
 

@@ -193,8 +193,10 @@ describe("createRemoteAgentTools", () => {
         code: "UNAUTHORIZED",
       });
     });
+    const failedAgent = agent("one", "Research Agent");
+    failedAgent.card.capabilities = { streaming: false };
     const tools = createRemoteAgentTools({
-      agents: [agent("one", "Research Agent")],
+      agents: [failedAgent],
       contexts: {},
       writer: { write } as unknown as UIMessageStreamWriter<AgentUIMessage>,
       maxDelegations: 3,
@@ -218,6 +220,7 @@ describe("createRemoteAgentTools", () => {
       data: expect.objectContaining({
         state: "failed",
         errorCode: "UNAUTHORIZED",
+        protocol: "unary",
         progressStates: ["delegated", "working", "failed"],
         rawEvents: [{ sequence: 1 }],
       }),

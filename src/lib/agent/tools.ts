@@ -81,19 +81,20 @@ export function createRemoteAgentTools(options: {
         const delegationId = execution.toolCallId;
         let progressStates: DelegationState[] = ["delegated"];
         let rawEvents: unknown[] = [];
+        const protocol = agent.card.capabilities?.streaming === true
+          ? "streaming"
+          : "unary";
         const common = {
           connectionId: agent.connection.id,
           agentName: agent.card.name,
           delegationId,
           skillId,
+          protocol,
         };
         writeDelegation(options.writer, delegationId, {
           ...common,
           state: "delegated",
           detail: task,
-          protocol: agent.card.capabilities?.streaming === true
-            ? "streaming"
-            : "unary",
           progressStates,
         });
 
