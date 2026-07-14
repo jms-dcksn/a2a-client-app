@@ -1,6 +1,6 @@
 # Remote Agent Streamed Response Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Render each UiPath A2A remote agent's streaming Markdown response in a separately named chat card between its delegation progress and any front-end-agent response.
 
@@ -35,7 +35,7 @@
 - Produces on normalized delegation events: optional `responseText` and `responseAppend` fields distinct from progress `detail`.
 - Consumed by Task 2 to create cumulative remote-response stream parts.
 
-- [ ] **Step 1: Write failing response-text assembly tests**
+- [x] **Step 1: Write failing response-text assembly tests**
 
 ```ts
 expect(appendRemoteResponseText("Hello", "Hello world")).toBe("Hello world");
@@ -46,13 +46,13 @@ expect(appendRemoteResponseText("Hello", "Replacement", false)).toBe("Replacemen
 expect(appendRemoteResponseText("Hello", "")).toBe("Hello");
 ```
 
-- [ ] **Step 2: Run the focused test and verify RED**
+- [x] **Step 2: Run the focused test and verify RED**
 
 Run: `npm test -- src/lib/a2a/response-text.test.ts`
 
 Expected: FAIL because `response-text.ts` does not exist.
 
-- [ ] **Step 3: Implement bounded snapshot/delta assembly**
+- [x] **Step 3: Implement bounded snapshot/delta assembly**
 
 ```ts
 export const REMOTE_RESPONSE_TEXT_LIMIT = 20_000;
@@ -74,7 +74,7 @@ export function appendRemoteResponseText(
 }
 ```
 
-- [ ] **Step 4: Run the focused test, then the required full suite**
+- [x] **Step 4: Run the focused test, then the required full suite**
 
 Run: `npm test -- src/lib/a2a/response-text.test.ts`
 
@@ -84,19 +84,19 @@ Run: `npm test`
 
 Expected: all existing and new tests pass.
 
-- [ ] **Step 5: Write failing transport tests for UiPath v0.3 status and artifact text**
+- [x] **Step 5: Write failing transport tests for UiPath v0.3 status and artifact text**
 
 Extend `a2a-remote.test.ts` so a working `status-update` exposes its message as
 `responseText`, and an `artifact-update` exposes its text plus the protocol
 `append` flag. Assert lifecycle `detail` no longer carries response tokens.
 
-- [ ] **Step 6: Run the transport test and verify RED**
+- [x] **Step 6: Run the transport test and verify RED**
 
 Run: `npm test -- src/lib/server/a2a-remote.test.ts`
 
 Expected: FAIL because normalized events do not expose response fields.
 
-- [ ] **Step 7: Add response fields to the event contract and parser**
+- [x] **Step 7: Add response fields to the event contract and parser**
 
 Add optional `responseText?: string` and `responseAppend?: boolean` to
 `DelegationEvent`. In `parseStreamingEvent`, map `status.message` text to
@@ -104,7 +104,7 @@ Add optional `responseText?: string` and `responseAppend?: boolean` to
 update's boolean `append`. Keep task IDs, context IDs, state, and raw-event
 capture unchanged.
 
-- [ ] **Step 8: Run the transport test, then the required full suite**
+- [x] **Step 8: Run the transport test, then the required full suite**
 
 Run: `npm test -- src/lib/server/a2a-remote.test.ts`
 
@@ -114,7 +114,7 @@ Run: `npm test`
 
 Expected: all tests pass.
 
-- [ ] **Step 9: Commit Task 1**
+- [x] **Step 9: Commit Task 1**
 
 ```bash
 git add src/lib/a2a/response-text.ts src/lib/a2a/response-text.test.ts src/lib/agent/types.ts src/lib/server/a2a-remote.ts src/lib/server/a2a-remote.test.ts
@@ -135,20 +135,20 @@ git commit -m "feat: assemble streamed remote response text"
 - Produces: `RemoteAgentResponse` with `delegationId`, `connectionId`, `agentName`, `text`, and `state`.
 - Produces: typed `data-remote-response` UI parts reconciled using ID `response-${delegationId}`.
 
-- [ ] **Step 1: Write failing tool-stream tests**
+- [x] **Step 1: Write failing tool-stream tests**
 
 Make the mocked remote stream emit delta and cumulative response updates. Assert
 the writer receives stable `data-remote-response` updates whose text progresses
 from `Hello` to `Hello world`, followed by `state: "complete"`. Add a failure
 case asserting retained partial text is written with `state: "failed"`.
 
-- [ ] **Step 2: Run the tool test and verify RED**
+- [x] **Step 2: Run the tool test and verify RED**
 
 Run: `npm test -- src/lib/agent/tools.test.ts`
 
 Expected: FAIL because no remote-response data part is written.
 
-- [ ] **Step 3: Implement the typed stable stream part**
+- [x] **Step 3: Implement the typed stable stream part**
 
 ```ts
 export interface RemoteAgentResponse {
@@ -170,7 +170,7 @@ response update, assemble it and write `data-remote-response` with stable ID
 `response-${delegationId}`. Mark the retained response complete after a
 successful remote result, and failed in `catch` without creating an empty part.
 
-- [ ] **Step 4: Run the tool test, then the required full suite**
+- [x] **Step 4: Run the tool test, then the required full suite**
 
 Run: `npm test -- src/lib/agent/tools.test.ts`
 
@@ -180,26 +180,26 @@ Run: `npm test`
 
 Expected: all tests pass.
 
-- [ ] **Step 5: Write failing local-storage sanitizer tests**
+- [x] **Step 5: Write failing local-storage sanitizer tests**
 
 Add a valid `data-remote-response` part and polluted cases with missing IDs,
 empty text, oversized fields, and extra credential-shaped data. Assert valid
 fields survive with existing size limits and invalid parts are dropped. Retain
 coverage for legacy `data-delegation.remoteText` loading.
 
-- [ ] **Step 6: Run the sanitizer test and verify RED**
+- [x] **Step 6: Run the sanitizer test and verify RED**
 
 Run: `npm test -- src/lib/local-store.test.ts`
 
 Expected: FAIL because the new part is currently removed during hydration.
 
-- [ ] **Step 7: Implement bounded remote-response sanitization**
+- [x] **Step 7: Implement bounded remote-response sanitization**
 
 Add `sanitizeRemoteAgentResponse`, require non-empty bounded IDs, agent name,
 text, and a valid state, and add the `data-remote-response` branch to
 `sanitizeAgentPart`. Return only the five approved fields.
 
-- [ ] **Step 8: Run the sanitizer test, then the required full suite**
+- [x] **Step 8: Run the sanitizer test, then the required full suite**
 
 Run: `npm test -- src/lib/local-store.test.ts`
 
@@ -209,7 +209,7 @@ Run: `npm test`
 
 Expected: all tests pass.
 
-- [ ] **Step 9: Commit Task 2**
+- [x] **Step 9: Commit Task 2**
 
 ```bash
 git add src/lib/agent/types.ts src/lib/agent/tools.ts src/lib/agent/tools.test.ts src/lib/local-store.ts src/lib/local-store.test.ts
@@ -234,13 +234,13 @@ git commit -m "feat: stream named remote agent response parts"
 - Produces: `RemoteAgentResponseCard({ response }: { response: RemoteAgentResponse })`.
 - Produces: independently labeled remote and front-end response articles in part order.
 
-- [ ] **Step 1: Install Markdown dependencies**
+- [x] **Step 1: Install Markdown dependencies**
 
 Run: `npm install react-markdown remark-gfm`
 
 Expected: `package.json` and `package-lock.json` include both dependencies.
 
-- [ ] **Step 2: Write failing Markdown card tests**
+- [x] **Step 2: Write failing Markdown card tests**
 
 Render a remote response containing a heading, list, link, table, fenced code,
 and raw `<script>` text. Assert the article is labeled `Response from Research
@@ -248,20 +248,20 @@ Agent`, Markdown elements render, wide structures have bounded wrappers, and no
 script element exists. Assert `state: "failed"` exposes a visible partial-output
 status without hiding text.
 
-- [ ] **Step 3: Run the component test and verify RED**
+- [x] **Step 3: Run the component test and verify RED**
 
 Run: `npm test -- src/components/RemoteAgentResponse.test.tsx`
 
 Expected: FAIL because the component does not exist.
 
-- [ ] **Step 4: Implement the safe Markdown response card**
+- [x] **Step 4: Implement the safe Markdown response card**
 
 Use `ReactMarkdown` with `remarkGfm`, do not add `rehype-raw`, render links with
 safe external-link attributes, and provide styled component mappings for
 headings, paragraphs, lists, block quotes, tables, and code. Wrap the result in
 an `article` labeled with the remote agent name.
 
-- [ ] **Step 5: Run the component test, then the required full suite**
+- [x] **Step 5: Run the component test, then the required full suite**
 
 Run: `npm test -- src/components/RemoteAgentResponse.test.tsx`
 
@@ -271,40 +271,40 @@ Run: `npm test`
 
 Expected: all tests pass.
 
-- [ ] **Step 6: Write failing chat ownership and order tests**
+- [x] **Step 6: Write failing chat ownership and order tests**
 
 Build one assistant message with a delegation part, a remote-response part, and
 a text part. Assert three independent blocks appear in DOM order: progress,
 `Response from Research Agent`, then `Front-end agent`. Assert the front-end
 text is not inside the remote article.
 
-- [ ] **Step 7: Run the chat test and verify RED**
+- [x] **Step 7: Run the chat test and verify RED**
 
 Run: `npm test -- src/components/AgentChatPane.test.tsx`
 
 Expected: FAIL because assistant parts still share one outer bubble and the new
 part is not rendered.
 
-- [ ] **Step 8: Render assistant parts as independently labeled cards**
+- [x] **Step 8: Render assistant parts as independently labeled cards**
 
 Keep user messages in their existing bubble. For assistant messages, map parts
 to sibling blocks: `DelegationTimeline`, `RemoteAgentResponseCard`, and a
 bounded `article aria-label="Front-end agent"` for non-empty text. Preserve
 stream throttling, retry, stop, and session persistence.
 
-- [ ] **Step 9: Remove legacy remote response text from technical details**
+- [x] **Step 9: Remove legacy remote response text from technical details**
 
 Delete the `Remote response` row from `DelegationTimeline`; keep task, context,
 skill, errors, progress, and raw A2A events unchanged. Update its test to assert
 legacy `remoteText` is not visible.
 
-- [ ] **Step 10: Add minimal Markdown layout styles**
+- [x] **Step 10: Add minimal Markdown layout styles**
 
 Add scoped prose rules or component classes that keep paragraphs readable and
 make code blocks and tables horizontally scroll inside the card. Do not change
 direct-chat styles.
 
-- [ ] **Step 11: Run focused tests, then the required full suite**
+- [x] **Step 11: Run focused tests, then the required full suite**
 
 Run: `npm test -- src/components/RemoteAgentResponse.test.tsx src/components/AgentChatPane.test.tsx src/components/DelegationTimeline.test.tsx`
 
@@ -314,7 +314,7 @@ Run: `npm test`
 
 Expected: all tests pass.
 
-- [ ] **Step 12: Commit Task 3**
+- [x] **Step 12: Commit Task 3**
 
 ```bash
 git add package.json package-lock.json src/components/RemoteAgentResponse.tsx src/components/RemoteAgentResponse.test.tsx src/components/AgentChatPane.tsx src/components/AgentChatPane.test.tsx src/components/DelegationTimeline.tsx src/components/DelegationTimeline.test.tsx src/app/globals.css
@@ -331,7 +331,7 @@ git commit -m "feat: render named remote agent markdown responses"
 - Consumes: completed behavior from Tasks 1-3.
 - Produces: verified local `main` containing the feature and implementation record.
 
-- [ ] **Step 1: Mark completed plan checkboxes and inspect the scoped diff**
+- [x] **Step 1: Mark completed plan checkboxes and inspect the scoped diff**
 
 Run: `git diff main...HEAD --check`
 
@@ -342,7 +342,7 @@ Run: `git diff main...HEAD --stat`
 Expected: only the planned transport, stream-data, persistence, UI, dependency,
 test, and plan files are changed.
 
-- [ ] **Step 2: Run full verification on the feature branch**
+- [x] **Step 2: Run full verification on the feature branch**
 
 Run: `npm test`
 
@@ -356,7 +356,7 @@ Run: `npm run build`
 
 Expected: exit 0 and a successful Next.js production build.
 
-- [ ] **Step 3: Commit final plan status or documentation changes**
+- [x] **Step 3: Commit final plan status or documentation changes**
 
 ```bash
 git add docs/superpowers/plans/2026-07-14-remote-agent-streamed-response.md README.md
@@ -366,12 +366,12 @@ git commit -m "docs: record remote response implementation"
 Only include `README.md` if setup or user-visible behavior requires a concise
 update.
 
-- [ ] **Step 4: Merge the feature branch into local main**
+- [x] **Step 4: Merge the feature branch into local main**
 
 From the primary checkout, switch to `main`, merge the feature branch without
 rewriting history, and resolve only conflicts caused by the planned files.
 
-- [ ] **Step 5: Verify the merged result on main**
+- [x] **Step 5: Verify the merged result on main**
 
 Run: `npm test`
 
@@ -385,7 +385,7 @@ Run: `npm run build`
 
 Expected: exit 0 and a successful Next.js production build.
 
-- [ ] **Step 6: Confirm final repository state**
+- [x] **Step 6: Confirm final repository state**
 
 Run: `git status --short --branch`
 
