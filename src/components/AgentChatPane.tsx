@@ -63,6 +63,7 @@ export function AgentChatPane({
     id: sessionId,
     messages: initialMessages,
     transport,
+    experimental_throttle: 50,
   });
   const active = status === "submitted" || status === "streaming";
 

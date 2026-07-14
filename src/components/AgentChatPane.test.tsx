@@ -59,6 +59,14 @@ describe("AgentChatPane", () => {
     });
   });
 
+  it("throttles streamed chat updates to avoid exhausting React render depth", () => {
+    renderPane();
+
+    expect(mocks.useChat).toHaveBeenCalledWith(
+      expect.objectContaining({ experimental_throttle: 50 }),
+    );
+  });
+
   it("sends trimmed text with session, connections, and remote contexts", async () => {
     const user = userEvent.setup();
     renderPane();
