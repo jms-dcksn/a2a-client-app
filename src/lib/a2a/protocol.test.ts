@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   A2AClientError,
   buildSendMessageRequest,
+  buildSendStreamingMessageRequest,
   extractAssistantText,
   normalizeAgentCard,
+  selectJsonRpcEndpoint,
   selectJsonRpcUrl,
 } from "./protocol";
 
@@ -48,6 +50,63 @@ describe("A2A protocol helpers", () => {
     expect(url).toBe("https://agent.example.com/custom/jsonrpc");
   });
 
+  it("normalizes the verified UiPath v0.3 card as a JSON-RPC endpoint", () => {
+    const card = normalizeAgentCard({
+      name: "KYC_DocumentationValidationConversational",
+      url: "https://staging.uipath.com/org/tenant/agenthub_/a2a/agent/version",
+      protocolVersion: "0.3.0",
+      preferredTransport: null,
+      additionalInterfaces: [],
+      capabilities: { streaming: true },
+      skills: [
+        {
+          id: "chat",
+          name: "KYC_DocumentationValidationConversational",
+        },
+      ],
+    });
+
+    expect(selectJsonRpcEndpoint(card)).toEqual({
+      url: "https://staging.uipath.com/org/tenant/agenthub_/a2a/agent/version",
+      protocolVersion: "0.3",
+    });
+    expect(card.capabilities?.streaming).toBe(true);
+  });
+
+  it("preserves a v1.0 JSON-RPC interface version", () => {
+    const card = normalizeAgentCard({
+      name: "A2A v1 Agent",
+      supportedInterfaces: [
+        {
+          protocolBinding: "JSONRPC",
+          protocolVersion: "1.0",
+          url: "https://agent.example.com/rpc",
+        },
+      ],
+      skills: [],
+    });
+
+    expect(selectJsonRpcEndpoint(card)).toEqual({
+      url: "https://agent.example.com/rpc",
+      protocolVersion: "1.0",
+    });
+  });
+
+  it("does not reinterpret an explicit legacy HTTP+JSON card as JSON-RPC", () => {
+    const card = normalizeAgentCard({
+      name: "Legacy REST Agent",
+      url: "https://agent.example.com/rest",
+      protocolVersion: "0.3.0",
+      preferredTransport: "HTTP+JSON",
+      additionalInterfaces: [],
+      skills: [],
+    });
+
+    expect(() => selectJsonRpcEndpoint(card)).toThrow(
+      "No JSON-RPC interface found for this agent",
+    );
+  });
+
   it("throws unsupported protocol when discovery does not advertise JSON-RPC", () => {
     expect(() =>
       selectJsonRpcUrl(
@@ -76,6 +135,61 @@ describe("A2A protocol helpers", () => {
           messageId: "message-1",
           role: "ROLE_USER",
           parts: [{ text: "hi there" }],
+        },
+      },
+    });
+  });
+
+  it("builds the verified UiPath v0.3 unary request shape", () => {
+    expect(
+      buildSendMessageRequest({
+        text: "hello",
+        requestId: "request-1",
+        messageId: "message-1",
+        protocolVersion: "0.3",
+      }),
+    ).toEqual({
+      jsonrpc: "2.0",
+      id: "request-1",
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          messageId: "message-1",
+          role: "user",
+          parts: [{ kind: "text", text: "hello" }],
+        },
+        configuration: {
+          acceptedOutputModes: ["text/plain"],
+          blocking: true,
+        },
+      },
+    });
+  });
+
+  it("builds a UiPath v0.3 streaming request without blocking", () => {
+    expect(
+      buildSendStreamingMessageRequest({
+        text: "stream this",
+        requestId: "request-stream",
+        messageId: "message-stream",
+        contextId: "context-1",
+        protocolVersion: "0.3",
+      }),
+    ).toEqual({
+      jsonrpc: "2.0",
+      id: "request-stream",
+      method: "message/stream",
+      params: {
+        message: {
+          kind: "message",
+          messageId: "message-stream",
+          contextId: "context-1",
+          role: "user",
+          parts: [{ kind: "text", text: "stream this" }],
+        },
+        configuration: {
+          acceptedOutputModes: ["text/plain"],
         },
       },
     });

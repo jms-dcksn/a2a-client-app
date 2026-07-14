@@ -126,6 +126,7 @@ describe("POST /api/agent-card", () => {
         description: undefined,
         version: undefined,
         jsonRpcUrl: "https://agent.example.com/rpc",
+        jsonRpcProtocolVersion: "1.0",
         httpJsonUrl: undefined,
         skills: [{ id: "forecast", name: "Forecast", description: undefined }],
         capabilities: { streaming: false },

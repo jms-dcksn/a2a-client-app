@@ -81,6 +81,7 @@ function sanitizeSkill(value: unknown): AgentSkillSummary | undefined {
 function sanitizeAgentCard(value: unknown): AgentCardSummary | undefined {
   const record = asRecord(value);
   const name = readString(record, "name");
+  const jsonRpcProtocolVersion = readString(record, "jsonRpcProtocolVersion");
   if (!name) {
     return undefined;
   }
@@ -99,6 +100,10 @@ function sanitizeAgentCard(value: unknown): AgentCardSummary | undefined {
       streaming: asRecord(record.capabilities).streaming === true,
     },
     jsonRpcUrl: readString(record, "jsonRpcUrl"),
+    jsonRpcProtocolVersion:
+      jsonRpcProtocolVersion === "0.3" || jsonRpcProtocolVersion === "1.0"
+        ? jsonRpcProtocolVersion
+        : undefined,
     httpJsonUrl: readString(record, "httpJsonUrl"),
   };
 }

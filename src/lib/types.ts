@@ -12,6 +12,13 @@ export interface AgentSkillSummary {
   description?: string;
 }
 
+export type A2AProtocolVersion = "0.3" | "1.0";
+
+export interface A2AJsonRpcEndpoint {
+  url: string;
+  protocolVersion: A2AProtocolVersion;
+}
+
 export interface AgentCardSummary {
   name: string;
   description?: string;
@@ -22,6 +29,7 @@ export interface AgentCardSummary {
     streaming: boolean;
   };
   jsonRpcUrl?: string;
+  jsonRpcProtocolVersion?: A2AProtocolVersion;
   httpJsonUrl?: string;
 }
 

@@ -393,6 +393,53 @@ describe("local-store", () => {
     expect(loaded.connections[0].rawAgentCard).toBeUndefined();
   });
 
+  it("preserves only supported normalized A2A protocol versions", () => {
+    localStorage.setItem(
+      "a2a-client-state",
+      JSON.stringify({
+        connections: [
+          {
+            id: "agent-v03",
+            name: "UiPath Agent",
+            baseUrl: "https://staging.uipath.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            agentCard: {
+              name: "UiPath Agent",
+              skills: [],
+              jsonRpcUrl: "https://staging.uipath.com/agenthub_/a2a/agent/version",
+              jsonRpcProtocolVersion: "0.3",
+            },
+          },
+          {
+            id: "agent-unknown",
+            name: "Unknown Agent",
+            baseUrl: "https://agent.example.com",
+            authMode: "none",
+            hasToken: false,
+            createdAt: "2026-07-09T00:00:00.000Z",
+            updatedAt: "2026-07-09T00:00:00.000Z",
+            agentCard: {
+              name: "Unknown Agent",
+              skills: [],
+              jsonRpcUrl: "https://agent.example.com/rpc",
+              jsonRpcProtocolVersion: "2.0",
+            },
+          },
+        ],
+        sessions: [],
+        messages: [],
+      }),
+    );
+
+    const loaded = loadClientState(localStorage);
+
+    expect(loaded.connections[0].agentCard?.jsonRpcProtocolVersion).toBe("0.3");
+    expect(loaded.connections[1].agentCard?.jsonRpcProtocolVersion).toBeUndefined();
+  });
+
   it.each([
     ["array", [{ name: "Agent One" }]],
     ["string", "Agent One"],
