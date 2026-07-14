@@ -81,7 +81,8 @@ export function createRemoteAgentTools(options: {
         const delegationId = execution.toolCallId;
         let progressStates: DelegationState[] = ["delegated"];
         let rawEvents: unknown[] = [];
-        const protocol = agent.card.capabilities?.streaming === true
+        const protocol: NonNullable<DelegationEvent["protocol"]> =
+          agent.card.capabilities?.streaming === true
           ? "streaming"
           : "unary";
         const common = {
