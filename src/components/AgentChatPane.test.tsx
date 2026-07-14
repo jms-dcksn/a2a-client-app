@@ -104,6 +104,17 @@ describe("AgentChatPane", () => {
               protocol: "streaming",
             },
           },
+          {
+            type: "data-remote-response",
+            id: "response-call-1",
+            data: {
+              delegationId: "call-1",
+              connectionId: "conn-1",
+              agentName: "Research Agent",
+              text: "## Remote findings",
+              state: "streaming",
+            },
+          },
           { type: "text", text: "I am reviewing the results." },
         ],
       },
@@ -120,11 +131,20 @@ describe("AgentChatPane", () => {
 
     renderPane();
 
-    expect(screen.getByText("Research Agent")).toBeInTheDocument();
+    expect(screen.getAllByText("Research Agent")).toHaveLength(2);
     expect(screen.getByRole("progressbar", {
       name: /Research Agent delegation progress: Working/i,
     })).toBeInTheDocument();
+    const progress = screen.getByLabelText("Delegation to Research Agent");
+    const remote = screen.getByRole("article", {
+      name: "Response from Research Agent",
+    });
+    const frontEnd = screen.getByRole("article", { name: "Front-end agent" });
+    expect(remote).toHaveTextContent("Remote findings");
     expect(screen.getByText("I am reviewing the results.")).toBeInTheDocument();
+    expect(progress.compareDocumentPosition(remote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(remote.compareDocumentPosition(frontEnd) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(remote).not.toContainElement(frontEnd);
   });
 
   it("shows Stop while active and propagates cancellation", async () => {

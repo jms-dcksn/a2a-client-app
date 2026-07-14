@@ -7,10 +7,12 @@ import { SendHorizontal, Square } from "lucide-react";
 import type {
   AgentUIMessage,
   DelegationEvent,
+  RemoteAgentResponse,
   RemoteContextMap,
 } from "@/lib/agent/types";
 import type { ConnectionMetadata } from "@/lib/types";
 import { DelegationTimeline } from "./DelegationTimeline";
+import { RemoteAgentResponseCard } from "./RemoteAgentResponse";
 
 function readDelegation(value: unknown): DelegationEvent | undefined {
   if (!value || typeof value !== "object") {
@@ -26,6 +28,23 @@ function readDelegation(value: unknown): DelegationEvent | undefined {
     return undefined;
   }
   return event as DelegationEvent;
+}
+
+function readRemoteResponse(value: unknown): RemoteAgentResponse | undefined {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+  const response = value as Partial<RemoteAgentResponse>;
+  if (
+    typeof response.delegationId !== "string" ||
+    typeof response.connectionId !== "string" ||
+    typeof response.agentName !== "string" ||
+    typeof response.text !== "string" ||
+    !["streaming", "complete", "failed"].includes(String(response.state))
+  ) {
+    return undefined;
+  }
+  return response as RemoteAgentResponse;
 }
 
 export function AgentChatPane({
@@ -124,37 +143,64 @@ export function AgentChatPane({
             Ask the front-end agent to coordinate your configured A2A agents.
           </div>
         ) : (
-          messages.map((message) => (
-            <div
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              key={message.id}
-            >
-              <div
-                className={`max-w-[82%] rounded-lg border px-4 py-3 text-sm leading-6 ${
-                  message.role === "user"
-                    ? "border-slate-950 bg-slate-950 text-white"
-                    : "border-slate-200 bg-white text-slate-900"
-                }`}
-              >
-                {message.parts.map((part, index) => {
-                  if (part.type === "text") {
-                    return <div className="whitespace-pre-wrap" key={`text-${index}`}>{part.text}</div>;
-                  }
-                  if (part.type === "data-delegation") {
-                    const delegation = readDelegation(part.data);
-                    return delegation ? (
-                      <DelegationTimeline
-                        event={delegation}
-                        key={part.id || delegation.delegationId}
-                        onEditConnection={onEditConnection}
-                      />
-                    ) : null;
-                  }
-                  return null;
-                })}
+          messages.map((message) => {
+            if (message.role === "user") {
+              return (
+                <div className="flex justify-end" key={message.id}>
+                  <div className="max-w-[82%] rounded-lg border border-slate-950 bg-slate-950 px-4 py-3 text-sm leading-6 text-white">
+                    {message.parts.map((part, index) =>
+                      part.type === "text" ? (
+                        <div className="whitespace-pre-wrap" key={`text-${index}`}>{part.text}</div>
+                      ) : null,
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex justify-start" key={message.id}>
+                <div className="w-full max-w-[82%] space-y-3 text-sm leading-6">
+                  {message.parts.map((part, index) => {
+                    if (part.type === "text" && part.text) {
+                      return (
+                        <article
+                          aria-label="Front-end agent"
+                          className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-900"
+                          key={`text-${index}`}
+                        >
+                          <header className="mb-2 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-700">
+                            Front-end agent
+                          </header>
+                          <div className="whitespace-pre-wrap">{part.text}</div>
+                        </article>
+                      );
+                    }
+                    if (part.type === "data-delegation") {
+                      const delegation = readDelegation(part.data);
+                      return delegation ? (
+                        <DelegationTimeline
+                          event={delegation}
+                          key={part.id || delegation.delegationId}
+                          onEditConnection={onEditConnection}
+                        />
+                      ) : null;
+                    }
+                    if (part.type === "data-remote-response") {
+                      const response = readRemoteResponse(part.data);
+                      return response ? (
+                        <RemoteAgentResponseCard
+                          key={part.id || `response-${response.delegationId}`}
+                          response={response}
+                        />
+                      ) : null;
+                    }
+                    return null;
+                  })}
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
         {error ? (
           <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">

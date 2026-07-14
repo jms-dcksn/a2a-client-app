@@ -190,12 +190,6 @@ export function DelegationTimeline({
           {event.skillId ? <div>Skill: {event.skillId}</div> : null}
           {event.taskId ? <div>Task ID: {event.taskId}</div> : null}
           {event.contextId ? <div>Context ID: {event.contextId}</div> : null}
-          {event.remoteText ? (
-            <div>
-              <span>Remote response: </span>
-              <span>{event.remoteText}</span>
-            </div>
-          ) : null}
           {event.errorCode ? <div>Error code: {event.errorCode}</div> : null}
         </dl>
         {event.rawEvents?.length ? (
