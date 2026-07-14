@@ -4,7 +4,7 @@ import {
   buildSendMessageRequest,
   extractAssistantText,
   normalizeAgentCard,
-  selectJsonRpcUrl,
+  selectJsonRpcEndpoint,
 } from "@/lib/a2a/protocol";
 import { resolveConnectionBearerToken } from "@/lib/server/connection-auth";
 import {
@@ -15,12 +15,12 @@ import {
   readJsonBody,
   resolveAllowedJsonRpcUrl,
 } from "@/lib/server/http";
-import type { ChatRequestInput } from "@/lib/types";
+import type { A2AJsonRpcEndpoint, ChatRequestInput } from "@/lib/types";
 
-async function discoverJsonRpcUrl(
+async function discoverJsonRpcEndpoint(
   baseUrl: string,
   bearerToken?: string,
-): Promise<string> {
+): Promise<A2AJsonRpcEndpoint> {
   try {
     const response = await fetch(`${baseUrl}/.well-known/agent-card.json`, {
       method: "GET",
@@ -31,11 +31,15 @@ async function discoverJsonRpcUrl(
     });
 
     if (!response.ok) {
-      return `${baseUrl}/a2a/jsonrpc`;
+      return { url: `${baseUrl}/a2a/jsonrpc`, protocolVersion: "1.0" };
     }
 
     const card = normalizeAgentCard(await response.json());
-    return resolveAllowedJsonRpcUrl(selectJsonRpcUrl(card), baseUrl);
+    const endpoint = selectJsonRpcEndpoint(card);
+    return {
+      ...endpoint,
+      url: resolveAllowedJsonRpcUrl(endpoint.url, baseUrl),
+    };
   } catch (error) {
     if (error instanceof A2AClientError || isInvalidRequestError(error)) {
       throw error;
@@ -43,7 +47,7 @@ async function discoverJsonRpcUrl(
     if (isTimeoutError(error)) {
       throw new A2AClientError("Agent request timed out", "TIMEOUT", 504);
     }
-    return `${baseUrl}/a2a/jsonrpc`;
+    return { url: `${baseUrl}/a2a/jsonrpc`, protocolVersion: "1.0" };
   }
 }
 
@@ -73,21 +77,24 @@ export async function POST(request: Request): Promise<NextResponse> {
       return jsonError("MISSING_TOKEN", "This agent requires a bearer token", 401);
     }
 
-    const jsonRpcUrl = await discoverJsonRpcUrl(
+    const jsonRpcEndpoint = await discoverJsonRpcEndpoint(
       baseUrl,
       body.connection.sendBearerTokenOnDiscovery ? token : undefined,
     );
-    const a2aResponse = await fetch(jsonRpcUrl, {
+    const a2aResponse = await fetch(jsonRpcEndpoint.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "A2A-Version": "1.0",
+        ...(jsonRpcEndpoint.protocolVersion === "1.0"
+          ? { "A2A-Version": "1.0" }
+          : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(
         buildSendMessageRequest({
           text: body.message,
           contextId: body.contextId,
+          protocolVersion: jsonRpcEndpoint.protocolVersion,
         }),
       ),
       signal: AbortSignal.timeout(60000),

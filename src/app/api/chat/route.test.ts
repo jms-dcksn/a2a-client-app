@@ -492,6 +492,96 @@ describe("POST /api/chat", () => {
     });
   });
 
+  it("sends the verified UiPath v0.3 request to the legacy card URL", async () => {
+    mocks.readConnectionToken.mockResolvedValue("uipath-token");
+    const endpoint =
+      "https://staging.uipath.com/uipathlabs/Playground/agenthub_/a2a/agent/version";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          name: "KYC_DocumentationValidationConversational",
+          url: endpoint,
+          protocolVersion: "0.3.0",
+          preferredTransport: null,
+          additionalInterfaces: [],
+          capabilities: { streaming: true },
+          skills: [
+            {
+              id: "chat",
+              name: "KYC_DocumentationValidationConversational",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          jsonrpc: "2.0",
+          id: "probe-3",
+          result: {
+            kind: "message",
+            role: "agent",
+            parts: [{ kind: "text", text: "A2A probe successful" }],
+            messageId: "",
+            taskId: "task-uipath",
+            contextId: "context-uipath",
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          connection: {
+            id: "conn-uipath",
+            name: "UiPath Agent",
+            baseUrl: "https://staging.uipath.com",
+            authMode: "bearer",
+            hasToken: true,
+            sendBearerTokenOnDiscovery: false,
+            createdAt: "2026-07-14T00:00:00.000Z",
+            updatedAt: "2026-07-14T00:00:00.000Z",
+          },
+          sessionId: "session-1",
+          message: "Run the KYC check",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(endpoint);
+    const requestInit = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(requestInit.headers).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Bearer uipath-token",
+    });
+    expect(JSON.parse(String(requestInit.body))).toMatchObject({
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          role: "user",
+          parts: [{ kind: "text", text: "Run the KYC check" }],
+        },
+        configuration: {
+          acceptedOutputModes: ["text/plain"],
+          blocking: true,
+        },
+      },
+    });
+    await expect(response.json()).resolves.toMatchObject({
+      message: {
+        content: "A2A probe successful",
+        a2aTaskId: "task-uipath",
+        a2aContextId: "context-uipath",
+      },
+    });
+  });
+
   it("returns the root JSON-RPC error message when the agent responds with an error payload", async () => {
     const fetchMock = vi
       .fn()
