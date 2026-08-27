@@ -330,4 +330,61 @@ describe("createRemoteAgentTools", () => {
         }),
       ]);
   });
+  it("does not resend the accumulated response for a text-free heartbeat", async () => {
+    const write = vi.fn();
+    mocks.sendRemoteTask.mockImplementation(async ({ onEvent }) => {
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "working",
+        responseText: "Partial",
+        responseSource: "status",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }],
+      });
+      // A status heartbeat carrying no new text must not resend the string.
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "working",
+        responseSource: "status",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }],
+      });
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "completed",
+        responseText: "Partial",
+        responseSource: "status",
+        protocol: "streaming",
+        rawEvents: [{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }],
+      });
+      return {
+        text: "Partial",
+        terminalState: "completed",
+        protocol: "streaming",
+      };
+    });
+    const tools = createRemoteAgentTools({
+      agents: [agent("one", "Research Agent")],
+      contexts: {},
+      writer: { write } as unknown as UIMessageStreamWriter<AgentUIMessage>,
+      maxDelegations: 3,
+    });
+    const remoteTool = Object.values(tools)[0];
+
+    await remoteTool.execute?.({ task: "Check" }, executionOptions("call-1"));
+
+    const responseWrites = write.mock.calls
+      .map(([part]) => part)
+      .filter((part) => part.type === "data-remote-response");
+
+    // Two writes, not three: the heartbeat changed neither text nor state.
+    expect(responseWrites.map((part) => part.data.state)).toEqual([
+      "streaming",
+      "complete",
+    ]);
+    expect(responseWrites.every((part) => part.data.text === "Partial")).toBe(true);
+  });
 });

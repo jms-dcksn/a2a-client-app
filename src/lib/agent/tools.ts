@@ -116,6 +116,8 @@ export function createRemoteAgentTools(options: {
           progressStates,
         });
 
+        let lastResponseText = "";
+        let lastResponseState = "";
         try {
           const result = await sendRemoteTask({
             agent,
@@ -134,17 +136,26 @@ export function createRemoteAgentTools(options: {
                 event.responseSource,
                 event.responseAppend,
               );
-              if (remoteResponse.text) {
+              const responseState = event.state === "completed"
+                ? "complete"
+                : ["failed", "canceled", "rejected", "interrupted"].includes(event.state)
+                  ? "failed"
+                  : "streaming";
+              // Each write carries the full accumulated text under a stable
+              // part id. A status heartbeat that adds no text would otherwise
+              // resend the whole string, so only write on an actual change.
+              const responseChanged =
+                remoteResponse.text !== lastResponseText ||
+                responseState !== lastResponseState;
+              if (remoteResponse.text && responseChanged) {
+                lastResponseText = remoteResponse.text;
+                lastResponseState = responseState;
                 writeRemoteResponse(options.writer, {
                   delegationId,
                   connectionId: agent.connection.id,
                   agentName: agent.card.name,
                   text: remoteResponse.text,
-                  state: event.state === "completed"
-                    ? "complete"
-                    : ["failed", "canceled", "rejected", "interrupted"].includes(event.state)
-                      ? "failed"
-                      : "streaming",
+                  state: responseState,
                 });
               }
               if (stateChanged || !event.responseText) {

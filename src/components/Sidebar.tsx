@@ -3,6 +3,7 @@
 import { FileJson2, MessageSquarePlus, Plus, Settings, Trash2 } from "lucide-react";
 import type { AgentSession, ChatMode, ConnectionMetadata, Session } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface SidebarProps {
   connections: ConnectionMetadata[];
@@ -27,22 +28,25 @@ interface SidebarProps {
 
 export function Sidebar(props: SidebarProps) {
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col border-b border-slate-200 bg-white md:w-80 md:border-b-0 md:border-r">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+    <aside className="flex h-full w-full shrink-0 flex-col border-b bg-card md:w-80 md:border-b-0 md:border-r">
+      <div className="flex items-center justify-between border-b px-4 py-3">
         <div>
-          <h1 className="text-base font-semibold text-slate-950">A2A Client</h1>
-          <p className="text-xs text-slate-500">Vercel proxy mode</p>
+          <h1 className="text-base font-semibold text-foreground">A2A Client</h1>
+          <p className="text-xs text-muted-foreground">Vercel proxy mode</p>
         </div>
-        <button className="rounded-md p-2 hover:bg-slate-100" onClick={props.onNewConnection} type="button">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only">Add connection</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <button className="rounded-md p-2 hover:bg-accent" onClick={props.onNewConnection} type="button">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Add connection</span>
+          </button>
+        </div>
       </div>
-      <div className="border-b border-slate-200 p-3">
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2">
+      <div className="border-b p-3">
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
           <div>
-            <div className="text-sm font-medium text-slate-950">Front-end agent</div>
-            <div className="text-xs text-slate-500">
+            <div className="text-sm font-medium text-foreground">Front-end agent</div>
+            <div className="text-xs text-muted-foreground">
               {props.eligibleAgentCount} remote {props.eligibleAgentCount === 1 ? "agent" : "agents"} eligible
             </div>
           </div>
@@ -50,7 +54,7 @@ export function Sidebar(props: SidebarProps) {
             aria-checked={props.mode === "agent"}
             aria-label="Agent mode"
             className={`relative h-6 w-11 rounded-full transition-colors ${
-              props.mode === "agent" ? "bg-violet-600" : "bg-slate-300"
+              props.mode === "agent" ? "bg-violet-600" : "bg-input"
             }`}
             onClick={() => props.onModeChange(props.mode === "agent" ? "direct" : "agent")}
             role="switch"
@@ -58,7 +62,7 @@ export function Sidebar(props: SidebarProps) {
           >
             <span
               aria-hidden="true"
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${
+              className={`absolute top-1 h-4 w-4 rounded-full bg-card transition-transform ${
                 props.mode === "agent" ? "left-6" : "left-1"
               }`}
             />
@@ -79,7 +83,7 @@ export function Sidebar(props: SidebarProps) {
           return (
           <div
             className={`rounded-lg border p-3 ${
-              props.selectedConnectionId === connection.id ? "border-slate-900" : "border-slate-200"
+              props.selectedConnectionId === connection.id ? "border-primary" : ""
             }`}
             key={connection.id}
           >
@@ -88,8 +92,8 @@ export function Sidebar(props: SidebarProps) {
               onClick={() => props.onSelectConnection(connection.id)}
               type="button"
             >
-              <div className="truncate text-sm font-medium text-slate-950">{connection.name}</div>
-              <div className="truncate text-xs text-slate-500">{connection.baseUrl}</div>
+              <div className="truncate text-sm font-medium text-foreground">{connection.name}</div>
+              <div className="truncate text-xs text-muted-foreground">{connection.baseUrl}</div>
             </button>
             <div className="mt-3 flex items-start justify-between gap-2">
               <div className="flex flex-wrap gap-1">
@@ -110,7 +114,7 @@ export function Sidebar(props: SidebarProps) {
               </div>
               <div className="flex gap-1">
                 <button
-                  className="rounded-md p-1.5 hover:bg-slate-100"
+                  className="rounded-md p-1.5 hover:bg-accent"
                   onClick={() => props.onViewAgentCard(connection)}
                   type="button"
                 >
@@ -118,7 +122,7 @@ export function Sidebar(props: SidebarProps) {
                   <span className="sr-only">View agent card for {connection.name}</span>
                 </button>
                 <button
-                  className="rounded-md p-1.5 hover:bg-slate-100"
+                  className="rounded-md p-1.5 hover:bg-accent"
                   onClick={() => props.onEditConnection(connection)}
                   type="button"
                 >
@@ -126,7 +130,7 @@ export function Sidebar(props: SidebarProps) {
                   <span className="sr-only">Edit connection</span>
                 </button>
                 <button
-                  className="rounded-md p-1.5 hover:bg-slate-100"
+                  className="rounded-md p-1.5 hover:bg-accent"
                   onClick={() => props.onDeleteConnection(connection.id)}
                   type="button"
                 >
@@ -136,7 +140,7 @@ export function Sidebar(props: SidebarProps) {
               </div>
             </div>
             {connection.lastCheckedAt ? (
-              <div className="mt-2 text-xs text-slate-500">
+              <div className="mt-2 text-xs text-muted-foreground">
                 Last checked {new Date(connection.lastCheckedAt).toLocaleString()}
               </div>
             ) : null}
@@ -144,12 +148,12 @@ export function Sidebar(props: SidebarProps) {
           );
         })}
       </div>
-      <div className="flex items-center justify-between border-y border-slate-200 px-4 py-2">
-        <span className="text-xs font-medium uppercase text-slate-500">
+      <div className="flex items-center justify-between border-y px-4 py-2">
+        <span className="text-xs font-medium uppercase text-muted-foreground">
           {props.mode === "agent" ? "Agent chats" : "Sessions"}
         </span>
         <button
-          className="rounded-md p-2 hover:bg-slate-100"
+          className="rounded-md p-2 hover:bg-accent"
           onClick={props.mode === "agent" ? props.onNewAgentSession : props.onNewSession}
           type="button"
         >
@@ -161,7 +165,7 @@ export function Sidebar(props: SidebarProps) {
         {props.mode === "agent" ? props.agentSessions.map((session) => (
           <button
             className={`mb-2 block w-full truncate rounded-md px-3 py-2 text-left text-sm ${
-              props.selectedAgentSessionId === session.id ? "bg-violet-700 text-white" : "hover:bg-slate-100"
+              props.selectedAgentSessionId === session.id ? "bg-violet-700 text-primary-foreground" : "hover:bg-accent"
             }`}
             key={session.id}
             onClick={() => props.onSelectAgentSession(session.id)}
@@ -172,7 +176,7 @@ export function Sidebar(props: SidebarProps) {
         )) : props.sessions.map((session) => (
           <button
             className={`mb-2 block w-full truncate rounded-md px-3 py-2 text-left text-sm ${
-              props.selectedSessionId === session.id ? "bg-slate-950 text-white" : "hover:bg-slate-100"
+              props.selectedSessionId === session.id ? "bg-primary text-primary-foreground" : "hover:bg-accent"
             }`}
             key={session.id}
             onClick={() => props.onSelectSession(session.id)}

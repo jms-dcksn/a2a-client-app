@@ -261,7 +261,7 @@ describe("A2AClientPage", () => {
     const { rerender } = render(<A2AClientPage />);
 
     const input = screen.getByPlaceholderText("Message the selected agent");
-    const send = screen.getByRole("button", { name: "Send" });
+    const send = screen.getByRole("button", { name: "Submit" });
 
     expect(input).toBeDisabled();
     expect(send).toBeDisabled();
@@ -270,9 +270,9 @@ describe("A2AClientPage", () => {
     rerender(<A2AClientPage />);
 
     await user.type(screen.getByPlaceholderText("Message the selected agent"), "  Hello agent  ");
-    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
 
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(mocks.sendMessage).toHaveBeenCalledWith("Hello agent");
   });
 

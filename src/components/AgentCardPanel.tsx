@@ -9,7 +9,7 @@ interface AgentCardPanelProps {
 
 export function AgentCardPanel({ connection, onRefresh }: AgentCardPanelProps) {
   if (!connection) {
-    return <div className="border-b border-slate-200 px-6 py-4 text-sm text-slate-500">No agent selected</div>;
+    return <div className="border-b px-6 py-4 text-sm text-muted-foreground">No agent selected</div>;
   }
 
   const discoveryStatus =
@@ -22,11 +22,11 @@ export function AgentCardPanel({ connection, onRefresh }: AgentCardPanelProps) {
   }[discoveryStatus];
 
   return (
-    <section className="border-b border-slate-200 px-6 py-4">
+    <section className="border-b px-6 py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-lg font-semibold text-slate-950">
+            <h2 className="truncate text-lg font-semibold text-foreground">
               {connection.agentCard?.name || connection.name}
             </h2>
             <StatusBadge tone={connection.hasToken ? "success" : "warning"}>
@@ -44,18 +44,18 @@ export function AgentCardPanel({ connection, onRefresh }: AgentCardPanelProps) {
               {discoveryLabel}
             </StatusBadge>
           </div>
-          <p className="mt-1 truncate text-sm text-slate-500">{connection.baseUrl}</p>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{connection.baseUrl}</p>
           {connection.lastCheckedAt ? (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Last checked {new Date(connection.lastCheckedAt).toLocaleString()}
             </p>
           ) : null}
           {connection.agentCard?.description ? (
-            <p className="mt-2 max-w-3xl text-sm text-slate-700">{connection.agentCard.description}</p>
+            <p className="mt-2 max-w-3xl text-sm text-foreground">{connection.agentCard.description}</p>
           ) : null}
         </div>
         <button
-          className="rounded-md border border-slate-300 p-2 hover:bg-slate-100"
+          className="rounded-md border p-2 hover:bg-accent"
           onClick={onRefresh}
           type="button"
         >

@@ -1,8 +1,29 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
-import { SendHorizontal } from "lucide-react";
+import { useState } from "react";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import {
+  Message,
+  MessageActions,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputBody,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+} from "@/components/ai-elements/prompt-input";
+import { Spinner } from "@/components/ui/spinner";
 import type { ChatMessage } from "@/lib/types";
+import { CopyButton } from "./CopyButton";
 
 interface ChatPaneProps {
   messages: ChatMessage[];
@@ -19,85 +40,125 @@ export function ChatPane({
   onRetry,
   onEditConnection,
 }: ChatPaneProps) {
-  const [draft, setDraft] = useState("");
+  const pending = messages.some((message) => message.status === "pending");
+  // The textarea stays uncontrolled so PromptInput's own form.reset() clears
+  // it. Track only whether it has content, to drive the submit button.
+  const [hasText, setHasText] = useState(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
+  async function submit(text: string): Promise<void> {
+    const trimmed = text.trim();
 
-    if (!text) {
+    if (!trimmed || disabled) {
       return;
     }
 
-    setDraft("");
-    await onSend(text);
+    setHasText(false);
+    await onSend(trimmed);
   }
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
-        {messages.length === 0 ? (
-          <div className="grid h-full place-items-center text-sm text-slate-500">
-            Start a chat with the selected agent.
-          </div>
-        ) : (
-          messages.map((message) => (
-            <div className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`} key={message.id}>
-              <div
-                className={`max-w-[78%] rounded-lg border px-4 py-3 text-sm leading-6 ${
-                  message.role === "user"
-                    ? "border-slate-950 bg-slate-950 text-white"
-                    : message.status === "failed"
-                      ? "border-rose-200 bg-rose-50 text-rose-900"
-                      : "border-slate-200 bg-white text-slate-900"
-                }`}
-              >
-                <div>
-                  {message.status === "pending" ? "Waiting for agent..." : message.content}
-                </div>
-                {message.role === "assistant" && message.status === "failed" ? (
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      className="rounded-md border border-rose-300 px-2 py-1 text-xs font-medium"
-                      onClick={() => void onRetry(message.id)}
-                      type="button"
-                    >
-                      Retry
-                    </button>
-                    {message.errorCode === "MISSING_TOKEN" ||
-                    message.errorCode === "UNAUTHORIZED" ? (
-                      <button
-                        className="rounded-md border border-rose-300 px-2 py-1 text-xs font-medium"
-                        onClick={onEditConnection}
-                        type="button"
+      <Conversation className="min-h-0 flex-1">
+        <ConversationContent className="min-h-full gap-4 px-6 py-5">
+          {messages.length === 0 ? (
+            <ConversationEmptyState
+              className="flex-1"
+              description="Start a chat with the selected agent."
+              title="No messages yet"
+            />
+          ) : (
+            messages.map((message) => {
+              if (message.role === "user") {
+                return (
+                  <Message from="user" key={message.id}>
+                    <MessageContent>
+                      <div className="whitespace-pre-wrap">{message.content}</div>
+                    </MessageContent>
+                  </Message>
+                );
+              }
+
+              if (message.status === "pending") {
+                return (
+                  <Message from="assistant" key={message.id}>
+                    <MessageContent>
+                      <div
+                        className="flex items-center gap-2 text-muted-foreground"
+                        role="status"
                       >
-                        Edit connection
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-      <form className="flex gap-2 border-t border-slate-200 p-4" onSubmit={submit}>
-        <input
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-          disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Message the selected agent"
-          value={draft}
-        />
-        <button
-          className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-          disabled={disabled || !draft.trim()}
-          type="submit"
-        >
-          <SendHorizontal className="h-4 w-4" aria-hidden="true" />
-          Send
-        </button>
-      </form>
+                        <Spinner />
+                        Waiting for agent...
+                      </div>
+                    </MessageContent>
+                  </Message>
+                );
+              }
+
+              if (message.status === "failed") {
+                return (
+                  <Message from="assistant" key={message.id}>
+                    <MessageContent className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive">
+                      <div>{message.content}</div>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          className="rounded-md border border-destructive/40 px-2 py-1 font-medium text-xs"
+                          onClick={() => void onRetry(message.id)}
+                          type="button"
+                        >
+                          Retry
+                        </button>
+                        {message.errorCode === "MISSING_TOKEN" ||
+                        message.errorCode === "UNAUTHORIZED" ? (
+                          <button
+                            className="rounded-md border border-destructive/40 px-2 py-1 font-medium text-xs"
+                            onClick={onEditConnection}
+                            type="button"
+                          >
+                            Edit connection
+                          </button>
+                        ) : null}
+                      </div>
+                    </MessageContent>
+                  </Message>
+                );
+              }
+
+              return (
+                <Message from="assistant" key={message.id}>
+                  <MessageContent className="w-full gap-3">
+                    <MessageResponse>{message.content}</MessageResponse>
+                    <MessageActions>
+                      <CopyButton text={message.content} />
+                    </MessageActions>
+                  </MessageContent>
+                </Message>
+              );
+            })
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+
+      <PromptInput
+        className="rounded-none border-0 border-t bg-card"
+        onSubmit={(message) => void submit(message.text)}
+      >
+        <PromptInputBody>
+          <PromptInputTextarea
+            disabled={disabled}
+            onChange={(event) => setHasText(event.target.value.trim().length > 0)}
+            className="min-h-11"
+            placeholder="Message the selected agent"
+          />
+        </PromptInputBody>
+        <PromptInputFooter>
+          <PromptInputTools />
+          <PromptInputSubmit
+            disabled={disabled || pending || !hasText}
+            status={pending ? "submitted" : undefined}
+          />
+        </PromptInputFooter>
+      </PromptInput>
     </section>
   );
 }

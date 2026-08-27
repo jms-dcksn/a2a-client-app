@@ -43,9 +43,17 @@ export function useAgentSessions(
     () => sessions.find((session) => session.id === state.selectedAgentSessionId),
     [sessions, state.selectedAgentSessionId],
   );
-  const messages = selectedSession
-    ? state.agentMessages?.[selectedSession.id] || []
-    : [];
+  const messages = useMemo(
+    () =>
+      selectedSession ? state.agentMessages?.[selectedSession.id] || [] : [],
+    [selectedSession, state.agentMessages],
+  );
+  // extractRemoteContexts walks every message and every part, so keep its
+  // result stable across renders rather than rebuilding it each time.
+  const remoteContexts = useMemo(
+    () => extractRemoteContexts(messages),
+    [messages],
+  );
 
   function createSession(firstMessage = "New agent chat"): AgentSession {
     const now = new Date().toISOString();
@@ -83,7 +91,7 @@ export function useAgentSessions(
     sessions,
     selectedSession,
     messages,
-    remoteContexts: extractRemoteContexts(messages),
+    remoteContexts,
     setMode,
     createSession,
     selectSession: (sessionId: string) =>

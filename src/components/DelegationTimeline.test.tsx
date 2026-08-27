@@ -40,14 +40,14 @@ describe("DelegationTimeline", () => {
     expect(screen.getByText("Artifact")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
     expect(screen.queryByText("Remote answer")).not.toBeInTheDocument();
-    expect(screen.getByText(/"sequence": 1/)).not.toBeVisible();
+    expect(screen.queryByText(/"sequence": 1/)).not.toBeInTheDocument();
 
     await user.click(screen.getByText("Technical details"));
 
     expect(screen.queryByText("Remote answer")).not.toBeInTheDocument();
     expect(screen.getByText(/task-1/)).toBeVisible();
     expect(screen.getByText(/context-1/)).toBeVisible();
-    expect(screen.getByText(/"sequence": 1/)).not.toBeVisible();
+    expect(screen.queryByText(/"sequence": 1/)).not.toBeInTheDocument();
 
     await user.click(screen.getByText("Raw A2A events"));
 

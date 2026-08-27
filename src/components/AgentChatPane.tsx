@@ -1,9 +1,39 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
-import { SendHorizontal, Square } from "lucide-react";
+import { DefaultChatTransport, type ToolUIPart } from "ai";
+import { RefreshCcwIcon } from "lucide-react";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import {
+  Message,
+  MessageActions,
+  MessageAction,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputBody,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+} from "@/components/ai-elements/prompt-input";
+import {
+  Tool,
+  ToolContent,
+  ToolHeader,
+  ToolInput,
+  ToolOutput,
+} from "@/components/ai-elements/tool";
+import { Spinner } from "@/components/ui/spinner";
+import { buildToolLabels, toolLabel } from "@/lib/agent/tool-labels";
 import type {
   AgentUIMessage,
   DelegationEvent,
@@ -11,6 +41,7 @@ import type {
   RemoteContextMap,
 } from "@/lib/agent/types";
 import type { ConnectionMetadata } from "@/lib/types";
+import { CopyButton } from "./CopyButton";
 import { DelegationTimeline } from "./DelegationTimeline";
 import { RemoteAgentResponseCard } from "./RemoteAgentResponse";
 
@@ -48,6 +79,15 @@ function readRemoteResponse(value: unknown): RemoteAgentResponse | undefined {
   return response as RemoteAgentResponse;
 }
 
+/** Concatenates an assistant turn's own text, for the copy action. */
+function assistantText(message: AgentUIMessage): string {
+  return message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => (part as { text: string }).text)
+    .join("\n\n")
+    .trim();
+}
+
 export function AgentChatPane({
   sessionId,
   initialMessages,
@@ -65,7 +105,9 @@ export function AgentChatPane({
   onMessagesChange: (sessionId: string, messages: AgentUIMessage[]) => void;
   onEditConnection: (connectionId: string) => void;
 }) {
-  const [draft, setDraft] = useState("");
+  // The textarea stays uncontrolled so PromptInput's own form.reset() clears
+  // it. Track only whether it has content, to drive the submit button.
+  const [hasText, setHasText] = useState(false);
   const onMessagesChangeRef = useRef(onMessagesChange);
   const transport = useMemo(
     () => new DefaultChatTransport<AgentUIMessage>({ api: "/api/agent" }),
@@ -110,20 +152,21 @@ export function AgentChatPane({
     };
   }, [sessionId]);
 
+  const toolLabels = useMemo(() => buildToolLabels(connections), [connections]);
+
   const requestBody = {
     sessionId,
     connections,
     remoteContexts,
   };
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || active) {
+  async function submit(text: string): Promise<void> {
+    const trimmed = text.trim();
+    if (!trimmed || active) {
       return;
     }
-    setDraft("");
-    await sendMessage({ text }, { body: requestBody });
+    setHasText(false);
+    await sendMessage({ text: trimmed }, { body: requestBody });
   }
 
   async function retry(): Promise<void> {
@@ -131,123 +174,171 @@ export function AgentChatPane({
     await regenerate({ body: requestBody });
   }
 
+  const lastMessage = messages.at(-1);
+  const awaitingFirstToken =
+    status === "submitted" ||
+    (status === "streaming" && lastMessage?.role !== "assistant");
+
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-slate-200 bg-white px-6 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-950">Front-end agent</h2>
-            <p className="text-xs text-slate-500">
-              {eligibleCount} remote {eligibleCount === 1 ? "agent" : "agents"} eligible
-            </p>
-          </div>
-          {active ? (
-            <button
-              className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium"
-              onClick={() => void stop()}
-              type="button"
-            >
-              <Square className="h-3 w-3" aria-hidden="true" />
-              Stop
-            </button>
-          ) : null}
+      <header className="border-b bg-card px-6 py-3">
+        <div>
+          <h2 className="font-semibold text-foreground text-sm">Front-end agent</h2>
+          <p className="text-muted-foreground text-xs">
+            {eligibleCount} remote {eligibleCount === 1 ? "agent" : "agents"} eligible
+          </p>
         </div>
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
-        {messages.length === 0 ? (
-          <div className="grid h-full place-items-center text-center text-sm text-slate-500">
-            Ask the front-end agent to coordinate your configured A2A agents.
-          </div>
-        ) : (
-          messages.map((message) => {
-            if (message.role === "user") {
-              return (
-                <div className="flex justify-end" key={message.id}>
-                  <div className="max-w-[82%] rounded-lg border border-slate-950 bg-slate-950 px-4 py-3 text-sm leading-6 text-white">
-                    {message.parts.map((part, index) =>
-                      part.type === "text" ? (
-                        <div className="whitespace-pre-wrap" key={`text-${index}`}>{part.text}</div>
-                      ) : null,
-                    )}
-                  </div>
-                </div>
-              );
-            }
 
-            return (
-              <div className="flex justify-start" key={message.id}>
-                <div className="w-full max-w-[82%] space-y-3 text-sm leading-6">
-                  {message.parts.map((part, index) => {
-                    if (part.type === "text" && part.text) {
-                      return (
-                        <article
-                          aria-label="Front-end agent"
-                          className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-900"
-                          key={`text-${index}`}
+      <Conversation className="min-h-0 flex-1">
+        <ConversationContent className="min-h-full gap-4 px-6 py-5">
+          {messages.length === 0 ? (
+            <ConversationEmptyState
+              className="flex-1"
+              description="Ask the front-end agent to coordinate your configured A2A agents."
+              title="No messages yet"
+            />
+          ) : (
+            messages.map((message) => {
+              if (message.role === "user") {
+                return (
+                  <Message from="user" key={message.id}>
+                    <MessageContent>
+                      {message.parts.map((part, index) =>
+                        part.type === "text" ? (
+                          <div className="whitespace-pre-wrap" key={`text-${index}`}>
+                            {part.text}
+                          </div>
+                        ) : null,
+                      )}
+                    </MessageContent>
+                  </Message>
+                );
+              }
+
+              const copyText = assistantText(message);
+
+              return (
+                <Message from="assistant" key={message.id}>
+                  <MessageContent className="w-full gap-3">
+                    {message.parts.map((part, index) => {
+                      if (part.type === "text" && part.text) {
+                        return (
+                          <article aria-label="Front-end agent" key={`text-${index}`}>
+                            <MessageResponse>{part.text}</MessageResponse>
+                          </article>
+                        );
+                      }
+
+                      if (part.type === "data-delegation") {
+                        const delegation = readDelegation(part.data);
+                        return delegation ? (
+                          <DelegationTimeline
+                            event={delegation}
+                            key={`delegation-${part.id || delegation.delegationId}`}
+                            onEditConnection={onEditConnection}
+                          />
+                        ) : null;
+                      }
+
+                      if (part.type === "data-remote-response") {
+                        const response = readRemoteResponse(part.data);
+                        return response ? (
+                          <RemoteAgentResponseCard
+                            key={`remote-${part.id || response.delegationId}`}
+                            response={response}
+                          />
+                        ) : null;
+                      }
+
+                      if (part.type.startsWith("tool-")) {
+                        const toolPart = part as ToolUIPart;
+                        const name = toolPart.type.slice("tool-".length);
+                        return (
+                          <Tool key={`tool-${toolPart.toolCallId || index}`}>
+                            <ToolHeader
+                              state={toolPart.state}
+                              title={toolLabel(name, toolLabels)}
+                              type={toolPart.type}
+                            />
+                            <ToolContent>
+                              <ToolInput input={toolPart.input} />
+                              <ToolOutput
+                                errorText={toolPart.errorText}
+                                output={toolPart.output}
+                              />
+                            </ToolContent>
+                          </Tool>
+                        );
+                      }
+
+                      return null;
+                    })}
+
+                    {copyText && !active ? (
+                      <MessageActions>
+                        <CopyButton text={copyText} />
+                        <MessageAction
+                          label="Regenerate"
+                          onClick={() => void retry()}
+                          tooltip="Regenerate"
                         >
-                          <header className="mb-2 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-700">
-                            Front-end agent
-                          </header>
-                          <div className="whitespace-pre-wrap">{part.text}</div>
-                        </article>
-                      );
-                    }
-                    if (part.type === "data-delegation") {
-                      const delegation = readDelegation(part.data);
-                      return delegation ? (
-                        <DelegationTimeline
-                          event={delegation}
-                          key={part.id || delegation.delegationId}
-                          onEditConnection={onEditConnection}
-                        />
-                      ) : null;
-                    }
-                    if (part.type === "data-remote-response") {
-                      const response = readRemoteResponse(part.data);
-                      return response ? (
-                        <RemoteAgentResponseCard
-                          key={part.id || `response-${response.delegationId}`}
-                          response={response}
-                        />
-                      ) : null;
-                    }
-                    return null;
-                  })}
-                </div>
-              </div>
-            );
-          })
-        )}
-        {error ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
-            <div>{error.message}</div>
-            <button
-              className="mt-2 rounded-md border border-rose-300 px-2 py-1 text-xs font-medium"
-              onClick={() => void retry()}
-              type="button"
+                          <RefreshCcwIcon className="size-4" />
+                        </MessageAction>
+                      </MessageActions>
+                    ) : null}
+                  </MessageContent>
+                </Message>
+              );
+            })
+          )}
+
+          {awaitingFirstToken ? (
+            <div
+              className="flex items-center gap-2 text-muted-foreground text-sm"
+              role="status"
             >
-              Retry
-            </button>
-          </div>
-        ) : null}
-      </div>
-      <form className="flex gap-2 border-t border-slate-200 bg-white p-4" onSubmit={submit}>
-        <input
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
-          disabled={active}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Message the front-end agent"
-          value={draft}
-        />
-        <button
-          className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-          disabled={active || !draft.trim()}
-          type="submit"
-        >
-          <SendHorizontal className="h-4 w-4" aria-hidden="true" />
-          Send
-        </button>
-      </form>
+              <Spinner />
+              Contacting the front-end agent...
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive text-sm">
+              <div>{error.message}</div>
+              <button
+                className="mt-2 rounded-md border border-destructive/40 px-2 py-1 font-medium text-xs"
+                onClick={() => void retry()}
+                type="button"
+              >
+                Retry
+              </button>
+            </div>
+          ) : null}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+
+      <PromptInput
+        className="rounded-none border-0 border-t bg-card"
+        onSubmit={(message) => void submit(message.text)}
+      >
+        <PromptInputBody>
+          <PromptInputTextarea
+            onChange={(event) => setHasText(event.target.value.trim().length > 0)}
+            className="min-h-11"
+            placeholder="Message the front-end agent"
+          />
+        </PromptInputBody>
+        <PromptInputFooter>
+          <PromptInputTools />
+          <PromptInputSubmit
+            disabled={!active && !hasText}
+            onStop={() => void stop()}
+            status={status}
+          />
+        </PromptInputFooter>
+      </PromptInput>
     </section>
   );
 }

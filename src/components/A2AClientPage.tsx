@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useA2AClient } from "@/hooks/useA2AClient";
 import { useAgentSessions } from "@/hooks/useAgentSessions";
 import type { ConnectionMetadata } from "@/lib/types";
@@ -42,14 +42,20 @@ export function A2AClientPage() {
   const viewingAgentCardConnection = client.state.connections.find(
     (connection) => connection.id === viewingAgentCardConnectionId,
   );
-  const eligibleConnections = client.state.connections.filter((connection) => {
-    const discoveryStatus = connection.discoveryStatus ||
-      (connection.agentCard ? "available" : "not_checked");
-    return discoveryStatus === "available" && Boolean(connection.agentCard);
-  });
+  // Memoized: this array is passed to AgentChatPane, which sends it as the
+  // request body. A fresh identity on every render churns downstream work.
+  const eligibleConnections = useMemo(
+    () =>
+      client.state.connections.filter((connection) => {
+        const discoveryStatus = connection.discoveryStatus ||
+          (connection.agentCard ? "available" : "not_checked");
+        return discoveryStatus === "available" && Boolean(connection.agentCard);
+      }),
+    [client.state.connections],
+  );
 
   return (
-    <main className="flex min-h-screen flex-col bg-slate-50 text-slate-950 md:h-screen md:flex-row">
+    <main className="flex min-h-screen flex-col bg-muted/40 text-foreground md:h-screen md:flex-row">
       <Sidebar
         connections={client.state.connections}
         agentSessions={agentChats.sessions}
@@ -84,7 +90,7 @@ export function A2AClientPage() {
           />
         ) : null}
         {client.error ? (
-          <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900">
+          <div className="flex items-center gap-3 border-b border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-6 py-2 text-sm text-amber-900 dark:text-amber-200">
             <span>{client.error.message}</span>
             {errorConnection ? (
               <button
@@ -116,7 +122,7 @@ export function A2AClientPage() {
               sessionId={agentChats.selectedSession.id}
             />
           ) : (
-            <div className="grid flex-1 place-items-center text-sm text-slate-500">
+            <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
               Starting agent chat…
             </div>
           )

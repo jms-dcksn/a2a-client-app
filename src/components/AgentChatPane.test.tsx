@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createToolName } from "@/lib/agent/catalog";
 import type { AgentUIMessage } from "@/lib/agent/types";
 import { AgentChatPane } from "./AgentChatPane";
 
@@ -171,7 +172,7 @@ describe("AgentChatPane", () => {
     renderPane();
 
     await user.type(screen.getByPlaceholderText("Message the front-end agent"), "  Research this  ");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
 
     expect(mocks.sendMessage).toHaveBeenCalledWith(
       { text: "Research this" },
@@ -320,5 +321,81 @@ describe("AgentChatPane", () => {
         remoteContexts: { "conn-1": "context-1" },
       },
     });
+  });
+  it("renders a front-end agent tool call with the agent display name", () => {
+    const carded = {
+      ...connection,
+      agentCard: { name: "Research Agent", skills: [] },
+    };
+    const toolName = createToolName("conn-1", "Research Agent", new Set());
+    const messages: AgentUIMessage[] = [
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [
+          {
+            type: `tool-${toolName}`,
+            toolCallId: "call-1",
+            state: "output-available",
+            input: { task: "Find the A2A spec" },
+            output: "Found it.",
+          },
+        ],
+      } as unknown as AgentUIMessage,
+    ];
+    mocks.useChat.mockReturnValue({
+      messages,
+      status: "ready",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    renderPane({ connections: [carded] });
+
+    // The raw tool name must never leak into the UI.
+    expect(screen.queryByText(toolName)).not.toBeInTheDocument();
+    expect(screen.getByText("Research Agent")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("shows a spinner while waiting for the first token", () => {
+    mocks.useChat.mockReturnValue({
+      messages: [],
+      status: "submitted",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    renderPane();
+
+    expect(
+      screen.getByText("Contacting the front-end agent..."),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a copy action for a settled assistant response", () => {
+    const messages: AgentUIMessage[] = [
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [{ type: "text", text: "The answer is 42." }],
+      } as unknown as AgentUIMessage,
+    ];
+    mocks.useChat.mockReturnValue({
+      messages,
+      status: "ready",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+    renderPane();
+
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 });

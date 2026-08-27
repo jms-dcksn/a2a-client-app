@@ -1,5 +1,6 @@
 "use client";
 
+import { type ReactNode, useState } from "react";
 import type { DelegationEvent, DelegationState } from "@/lib/agent/types";
 
 const STATE_LABELS: Record<DelegationState, string> = {
@@ -106,6 +107,37 @@ function progressPhases(event: DelegationEvent): {
   return { phases, current, value };
 }
 
+/**
+ * Controlled `<details>`. The body is mounted only while open, so the raw A2A
+ * event payloads are stringified on demand rather than on every render.
+ */
+function Disclosure({
+  summary,
+  className,
+  children,
+}: {
+  summary: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <details className={className} open={open}>
+      <summary
+        className="cursor-pointer font-medium"
+        onClick={(clickEvent) => {
+          clickEvent.preventDefault();
+          setOpen((current) => !current);
+        }}
+      >
+        {summary}
+      </summary>
+      {open ? children : null}
+    </details>
+  );
+}
+
 export function DelegationTimeline({
   event,
   onEditConnection,
@@ -120,13 +152,15 @@ export function DelegationTimeline({
   return (
     <section
       aria-label={`Delegation to ${event.agentName}`}
-      className={`my-3 rounded-lg border p-3 ${
-        failed ? "border-rose-200 bg-rose-50" : "border-violet-200 bg-violet-50"
+      className={`rounded-lg border p-3 ${
+        failed
+          ? "border-destructive/30 bg-destructive/10"
+          : "border-violet-300 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/40"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-950">{event.agentName}</span>
-        <span className="text-xs text-slate-500">
+        <span className="font-semibold text-foreground text-xs">{event.agentName}</span>
+        <span className="text-muted-foreground text-xs">
           {event.protocol === "streaming" ? "A2A stream" : event.protocol === "unary" ? "A2A unary" : "A2A"}
         </span>
       </div>
@@ -143,11 +177,11 @@ export function DelegationTimeline({
             <span
               className={`h-2 flex-1 rounded-full transition-colors ${
                 phase.status === "upcoming"
-                  ? "bg-slate-200"
+                  ? "bg-muted"
                   : FAILURE_STATES.has(phase.state)
-                    ? "bg-rose-600"
+                    ? "bg-destructive"
                     : phase.status === "current"
-                      ? "bg-violet-600 ring-2 ring-violet-200"
+                      ? "bg-violet-600 ring-2 ring-violet-200 dark:ring-violet-800"
                       : "bg-violet-500"
               }`}
               key={`${phase.state}-${index}`}
@@ -155,7 +189,7 @@ export function DelegationTimeline({
           ))}
         </div>
         <div
-          className="mt-1 grid gap-1 text-[10px] leading-4 text-slate-600"
+          className="mt-1 grid gap-1 text-[10px] text-muted-foreground leading-4"
           style={{
             gridTemplateColumns: `repeat(${progress.phases.length}, minmax(0, 1fr))`,
           }}
@@ -163,7 +197,7 @@ export function DelegationTimeline({
           {progress.phases.map((phase, index) => (
             <span
               className={`truncate text-center ${
-                phase.status === "current" ? "font-semibold text-slate-900" : ""
+                phase.status === "current" ? "font-semibold text-foreground" : ""
               }`}
               data-status={phase.status}
               key={`${phase.state}-${index}`}
@@ -174,18 +208,20 @@ export function DelegationTimeline({
           ))}
         </div>
       </div>
-      {event.detail ? <p className="mt-2 text-xs text-slate-700">{event.detail}</p> : null}
+      {event.detail ? <p className="mt-2 text-foreground text-xs">{event.detail}</p> : null}
       {canEdit ? (
         <button
-          className="mt-2 rounded-md border border-rose-300 px-2 py-1 text-xs font-medium text-rose-900"
+          className="mt-2 rounded-md border border-destructive/40 px-2 py-1 font-medium text-destructive text-xs"
           onClick={() => onEditConnection(event.connectionId)}
           type="button"
         >
           Edit connection
         </button>
       ) : null}
-      <details className="mt-2 text-xs text-slate-600">
-        <summary className="cursor-pointer font-medium">Technical details</summary>
+      <Disclosure
+        className="mt-2 text-muted-foreground text-xs"
+        summary="Technical details"
+      >
         <dl className="mt-2 grid gap-1 break-words">
           {event.skillId ? <div>Skill: {event.skillId}</div> : null}
           {event.taskId ? <div>Task ID: {event.taskId}</div> : null}
@@ -193,21 +229,24 @@ export function DelegationTimeline({
           {event.errorCode ? <div>Error code: {event.errorCode}</div> : null}
         </dl>
         {event.rawEvents?.length ? (
-          <details className="mt-3 border-t border-slate-200 pt-2">
-            <summary className="cursor-pointer font-medium">Raw A2A events</summary>
+          <Disclosure className="mt-3 border-t pt-2" summary="Raw A2A events">
+            <p className="mt-2 text-[11px] leading-4">
+              Raw JSON-RPC events from the remote agent. Credentials are
+              stripped before they reach the browser.
+            </p>
             <div className="mt-2 space-y-2">
               {event.rawEvents.map((payload, index) => (
                 <div key={index}>
                   <div className="font-medium">Event {index + 1}</div>
-                  <pre className="mt-1 max-w-full overflow-x-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-100">
+                  <pre className="mt-1 max-w-full overflow-x-auto rounded bg-foreground/90 p-2 text-[11px] text-background leading-4">
                     {JSON.stringify(payload, null, 2)}
                   </pre>
                 </div>
               ))}
             </div>
-          </details>
+          </Disclosure>
         ) : null}
-      </details>
+      </Disclosure>
     </section>
   );
 }
