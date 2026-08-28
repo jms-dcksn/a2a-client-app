@@ -360,6 +360,119 @@ describe("AgentChatPane", () => {
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 
+  it("keeps a live status while a started turn has nothing to show yet", () => {
+    // The assistant message exists before any renderable part arrives; the
+    // turn must not look stalled during model reasoning.
+    mocks.useChat.mockReturnValue({
+      messages: [
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [{ type: "step-start" }],
+        } as unknown as AgentUIMessage,
+      ],
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane();
+
+    expect(
+      screen.getByText("The front-end agent is working..."),
+    ).toBeInTheDocument();
+  });
+
+  it("names the remote agent while a delegation is in flight", () => {
+    const carded = {
+      ...connection,
+      agentCard: { name: "Research Agent", skills: [] },
+    };
+    const toolName = createToolName("conn-1", "Research Agent", new Set());
+    mocks.useChat.mockReturnValue({
+      messages: [
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [
+            {
+              type: `tool-${toolName}`,
+              toolCallId: "call-1",
+              state: "input-available",
+              input: { task: "Find the A2A spec" },
+            },
+          ],
+        } as unknown as AgentUIMessage,
+      ],
+      status: "streaming",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane({ connections: [carded] });
+
+    expect(
+      screen.getByText("Delegating to Research Agent..."),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the tool call once its delegation timeline covers it", () => {
+    const carded = {
+      ...connection,
+      agentCard: { name: "Research Agent", skills: [] },
+    };
+    const toolName = createToolName("conn-1", "Research Agent", new Set());
+    mocks.useChat.mockReturnValue({
+      messages: [
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [
+            {
+              type: `tool-${toolName}`,
+              toolCallId: "call-1",
+              state: "output-available",
+              input: { task: "Find the A2A spec" },
+              output: { ok: true, taskId: "6f1e5a20-task", contextId: "9c0b-ctx" },
+            },
+            {
+              type: "data-delegation",
+              id: "call-1",
+              data: {
+                connectionId: "conn-1",
+                agentName: "Research Agent",
+                delegationId: "call-1",
+                state: "completed",
+                protocol: "streaming",
+              },
+            },
+          ],
+        } as unknown as AgentUIMessage,
+      ],
+      status: "ready",
+      error: undefined,
+      sendMessage: mocks.sendMessage,
+      regenerate: mocks.regenerate,
+      stop: mocks.stop,
+      clearError: mocks.clearError,
+    });
+
+    renderPane({ connections: [carded] });
+
+    // One card for the delegation, and no raw tool payload beside it.
+    expect(
+      screen.getAllByRole("region", { name: "Delegation to Research Agent" }),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/6f1e5a20-task/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/9c0b-ctx/)).not.toBeInTheDocument();
+  });
+
   it("shows a spinner while waiting for the first token", () => {
     mocks.useChat.mockReturnValue({
       messages: [],

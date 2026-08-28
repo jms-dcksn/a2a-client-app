@@ -140,7 +140,7 @@ export function ChatPane({
       </Conversation>
 
       <PromptInput
-        className="rounded-none border-0 border-t bg-card"
+        className="border-t bg-card px-4 py-4 md:px-6"
         onSubmit={(message) => void submit(message.text)}
       >
         <PromptInputBody>

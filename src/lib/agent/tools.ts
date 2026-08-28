@@ -107,6 +107,7 @@ export function createRemoteAgentTools(options: {
           agentName: agent.card.name,
           delegationId,
           skillId,
+          task,
           protocol,
         };
         writeDelegation(options.writer, delegationId, {
@@ -163,6 +164,7 @@ export function createRemoteAgentTools(options: {
                   ...event,
                   delegationId,
                   skillId,
+                  task,
                   progressStates,
                   rawEvents,
                 });

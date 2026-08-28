@@ -216,6 +216,44 @@ describe("createRemoteAgentTools", () => {
     });
   });
 
+  it("carries the requested task on every delegation event", async () => {
+    const write = vi.fn();
+    mocks.sendRemoteTask.mockImplementation(async ({ onEvent }) => {
+      await onEvent({
+        connectionId: "one",
+        agentName: "Research Agent",
+        state: "completed",
+        protocol: "streaming",
+      });
+      return {
+        text: "Remote result",
+        taskId: "task-1",
+        contextId: "new-context",
+        terminalState: "completed",
+        protocol: "streaming",
+      };
+    });
+    const tools = createRemoteAgentTools({
+      agents: [agent("one", "Research Agent")],
+      contexts: {},
+      writer: { write } as unknown as UIMessageStreamWriter<AgentUIMessage>,
+      maxDelegations: 3,
+    });
+
+    await Object.values(tools)[0].execute?.(
+      { task: "Find current sources" },
+      executionOptions("call-1"),
+    );
+
+    const delegations = write.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event.type === "data-delegation");
+    expect(delegations.length).toBeGreaterThan(1);
+    for (const event of delegations) {
+      expect(event.data.task).toBe("Find current sources");
+    }
+  });
+
   it("allows sequential calls and rejects a fourth delegation", async () => {
     mocks.sendRemoteTask.mockImplementation(async ({ task, onEvent }) => {
       await onEvent({

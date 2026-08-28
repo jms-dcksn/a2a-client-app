@@ -12,6 +12,7 @@ function event(overrides: Partial<DelegationEvent> = {}): DelegationEvent {
     state: "completed",
     protocol: "streaming",
     detail: "Finished searching",
+    task: "Find current sources",
     remoteText: "Remote answer",
     taskId: "task-1",
     contextId: "context-1",
@@ -45,6 +46,7 @@ describe("DelegationTimeline", () => {
     await user.click(screen.getByText("Technical details"));
 
     expect(screen.queryByText("Remote answer")).not.toBeInTheDocument();
+    expect(screen.getByText(/Find current sources/)).toBeVisible();
     expect(screen.getByText(/task-1/)).toBeVisible();
     expect(screen.getByText(/context-1/)).toBeVisible();
     expect(screen.queryByText(/"sequence": 1/)).not.toBeInTheDocument();

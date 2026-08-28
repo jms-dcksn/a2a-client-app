@@ -223,6 +223,7 @@ export function DelegationTimeline({
         summary="Technical details"
       >
         <dl className="mt-2 grid gap-1 break-words">
+          {event.task ? <div>Requested: {event.task}</div> : null}
           {event.skillId ? <div>Skill: {event.skillId}</div> : null}
           {event.taskId ? <div>Task ID: {event.taskId}</div> : null}
           {event.contextId ? <div>Context ID: {event.contextId}</div> : null}

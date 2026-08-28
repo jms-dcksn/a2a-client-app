@@ -24,6 +24,8 @@ export interface DelegationEvent {
   delegationId: string;
   state: DelegationState;
   detail?: string;
+  /** The instruction the orchestrator sent to the remote agent. */
+  task?: string;
   taskId?: string;
   contextId?: string;
   skillId?: string;

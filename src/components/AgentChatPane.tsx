@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type ToolUIPart } from "ai";
+import { DefaultChatTransport, type ChatStatus, type ToolUIPart } from "ai";
 import { RefreshCcwIcon } from "lucide-react";
 import {
   Conversation,
@@ -25,13 +25,6 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from "@/components/ai-elements/tool";
 import { Spinner } from "@/components/ui/spinner";
 import { buildToolLabels, toolLabel } from "@/lib/agent/tool-labels";
 import type {
@@ -77,6 +70,129 @@ function readRemoteResponse(value: unknown): RemoteAgentResponse | undefined {
     return undefined;
   }
   return response as RemoteAgentResponse;
+}
+
+/**
+ * Delegation states that mean the remote agent still owes us something. Used
+ * to decide whether the live status line should keep spinning.
+ */
+const LIVE_DELEGATION_STATES: ReadonlySet<string> = new Set([
+  "delegated",
+  "waiting",
+  "submitted",
+  "working",
+  "artifact",
+]);
+
+const HANDOFF_LABELS: Record<string, string> = {
+  "approval-requested": "Awaiting approval",
+  "approval-responded": "Approved",
+  "input-available": "Delegating",
+  "input-streaming": "Preparing delegation",
+  "output-available": "Completed",
+  "output-denied": "Denied",
+  "output-error": "Failed",
+};
+
+/**
+ * The compact stand-in for a delegation the orchestrator has called but that
+ * has not reported an A2A event yet. Once the first `data-delegation` event
+ * arrives, `DelegationTimeline` takes over and this is dropped, so a single
+ * delegation never renders twice.
+ */
+function DelegationHandoff({
+  agentName,
+  errorText,
+  state,
+}: {
+  agentName: string;
+  errorText?: string;
+  state: ToolUIPart["state"];
+}) {
+  const failed = state === "output-error" || state === "output-denied";
+  const settled = state.startsWith("output-") || state === "approval-responded";
+
+  return (
+    <section
+      aria-label={`Delegation to ${agentName}`}
+      className={`flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs ${
+        failed ? "border-destructive/40 text-destructive" : "text-muted-foreground"
+      }`}
+    >
+      {settled ? null : <Spinner className="size-3.5" />}
+      <span className="font-semibold text-foreground">{agentName}</span>
+      <span>{HANDOFF_LABELS[state] || state}</span>
+      {errorText ? <span className="basis-full">{errorText}</span> : null}
+    </section>
+  );
+}
+
+/**
+ * A turn can spend many seconds inside model reasoning or a remote call that
+ * has not reported progress yet, and an assistant message exists long before
+ * it has anything to show. Deriving the label from the newest meaningful part
+ * keeps a live turn from ever looking stalled, while staying quiet once real
+ * tokens are on screen.
+ */
+function activityLabel(
+  status: ChatStatus,
+  message: AgentUIMessage | undefined,
+  labels: Record<string, string>,
+): string | undefined {
+  if (status === "submitted") {
+    return "Contacting the front-end agent...";
+  }
+  if (status !== "streaming") {
+    return undefined;
+  }
+  if (!message || message.role !== "assistant") {
+    return "Contacting the front-end agent...";
+  }
+
+  for (let index = message.parts.length - 1; index >= 0; index -= 1) {
+    const part = message.parts[index];
+
+    if (part.type === "text") {
+      if (part.text.trim()) {
+        return undefined;
+      }
+      continue;
+    }
+
+    if (part.type === "reasoning") {
+      return "The front-end agent is thinking...";
+    }
+
+    if (part.type === "data-remote-response") {
+      const response = readRemoteResponse(part.data);
+      if (response?.state === "streaming") {
+        return `${response.agentName} is responding...`;
+      }
+      continue;
+    }
+
+    if (part.type === "data-delegation") {
+      const delegation = readDelegation(part.data);
+      if (delegation && LIVE_DELEGATION_STATES.has(delegation.state)) {
+        return `Waiting for ${delegation.agentName}...`;
+      }
+      continue;
+    }
+
+    if (part.type.startsWith("tool-")) {
+      const toolPart = part as ToolUIPart;
+      if (
+        toolPart.state === "input-streaming" ||
+        toolPart.state === "input-available"
+      ) {
+        const name = toolPart.type.slice("tool-".length);
+        return `Delegating to ${toolLabel(name, labels)}...`;
+      }
+      continue;
+    }
+  }
+
+  return "The front-end agent is working...";
 }
 
 /** Concatenates an assistant turn's own text, for the copy action. */
@@ -174,10 +290,7 @@ export function AgentChatPane({
     await regenerate({ body: requestBody });
   }
 
-  const lastMessage = messages.at(-1);
-  const awaitingFirstToken =
-    status === "submitted" ||
-    (status === "streaming" && lastMessage?.role !== "assistant");
+  const activity = activityLabel(status, messages.at(-1), toolLabels);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
@@ -217,6 +330,15 @@ export function AgentChatPane({
               }
 
               const copyText = assistantText(message);
+              const delegatedCallIds = new Set(
+                message.parts
+                  .map((part) =>
+                    part.type === "data-delegation"
+                      ? readDelegation(part.data)?.delegationId
+                      : undefined,
+                  )
+                  .filter((id): id is string => Boolean(id)),
+              );
 
               return (
                 <Message from="assistant" key={message.id}>
@@ -253,22 +375,22 @@ export function AgentChatPane({
 
                       if (part.type.startsWith("tool-")) {
                         const toolPart = part as ToolUIPart;
+                        // A delegation event carries the tool call id, so once
+                        // one arrives the timeline below already tells this
+                        // call's story. Rendering the raw tool card too would
+                        // repeat the agent name and dump the task and context
+                        // GUIDs into the transcript.
+                        if (delegatedCallIds.has(toolPart.toolCallId)) {
+                          return null;
+                        }
                         const name = toolPart.type.slice("tool-".length);
                         return (
-                          <Tool key={`tool-${toolPart.toolCallId || index}`}>
-                            <ToolHeader
-                              state={toolPart.state}
-                              title={toolLabel(name, toolLabels)}
-                              type={toolPart.type}
-                            />
-                            <ToolContent>
-                              <ToolInput input={toolPart.input} />
-                              <ToolOutput
-                                errorText={toolPart.errorText}
-                                output={toolPart.output}
-                              />
-                            </ToolContent>
-                          </Tool>
+                          <DelegationHandoff
+                            agentName={toolLabel(name, toolLabels)}
+                            errorText={toolPart.errorText}
+                            key={`tool-${toolPart.toolCallId || index}`}
+                            state={toolPart.state}
+                          />
                         );
                       }
 
@@ -293,13 +415,13 @@ export function AgentChatPane({
             })
           )}
 
-          {awaitingFirstToken ? (
+          {activity ? (
             <div
               className="flex items-center gap-2 text-muted-foreground text-sm"
               role="status"
             >
               <Spinner />
-              Contacting the front-end agent...
+              {activity}
             </div>
           ) : null}
 
@@ -320,7 +442,7 @@ export function AgentChatPane({
       </Conversation>
 
       <PromptInput
-        className="rounded-none border-0 border-t bg-card"
+        className="border-t bg-card px-4 py-4 md:px-6"
         onSubmit={(message) => void submit(message.text)}
       >
         <PromptInputBody>
